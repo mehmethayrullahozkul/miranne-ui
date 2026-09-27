@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Kargo Bildirimi</title>
+</head>
+<body style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+    <h1 style="color: #333;">Siparisiz Kargoya Verildi!</h1>
+    <p>Siparis numarasi <strong th:text="${orderNumber}">ALM-20260627-0001</strong> kargoya verildi.</p>
+    <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
+        <tr>
+            <td style="padding: 8px; border-bottom: 1px solid #ddd;"><strong>Kargo Firmasi:</strong></td>
+            <td style="padding: 8px; border-bottom: 1px solid #ddd;" th:text="${cargoCompany}">Kargo</td>
+        </tr>
+    </table>
+    <p>Kargo takip linkiniz:</p>
+    <a th:href="${trackingLink}" style="display: inline-block; padding: 10px 20px; background-color: #007bff; color: white; text-decoration: none; border-radius: 4px;">Kargoyu Takip Et</a>
+    <p style="margin-top: 20px;">Tesekkurler,<br/>Almira</p>
+</body>
+</html>

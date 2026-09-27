@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Siparis Onayiniz</title>
+</head>
+<body style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+    <h1 style="color: #333;">Siparisiniz Alindi!</h1>
+    <p>Merhaba <span th:text="${customerName}">Musteri</span>,</p>
+    <p>Siparisiz basariyla olusturuldu.</p>
+    <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
+        <tr>
+            <td style="padding: 8px; border-bottom: 1px solid #ddd;"><strong>Siparis Numarasi:</strong></td>
+            <td style="padding: 8px; border-bottom: 1px solid #ddd;" th:text="${orderNumber}">ALM-20260627-0001</td>
+        </tr>
+        <tr>
+            <td style="padding: 8px; border-bottom: 1px solid #ddd;"><strong>Toplam Tutar:</strong></td>
+            <td style="padding: 8px; border-bottom: 1px solid #ddd;" th:text="${totalAmount}">100.00 TRY</td>
+        </tr>
+    </table>
+    <p>Siparisizin durumunu takip etmek icin siparis numaranizi kullanabilirsiniz.</p>
+    <p>Tesekkurler,<br/>Almira</p>
+</body>
+</html>
