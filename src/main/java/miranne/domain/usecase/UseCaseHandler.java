@@ -16,7 +16,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 @RequiredArgsConstructor
-public abstract class UseCaseHandler<O, I> {
+public abstract class UseCaseHandler<O, I extends UseCase> {
 
     @Autowired
     private Validator validator;

@@ -199,3 +199,12 @@ README.html
 *.iml
 .idea
 .exercism
+
+*.pem
+private.pem
+public.pem
+keys/
+
+target/
+/target/
+*/target/
