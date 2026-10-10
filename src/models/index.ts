@@ -122,6 +122,40 @@ export interface Order {
   updatedAt: string;
 }
 
+export interface GuestCheckoutDetails {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  title: string;
+  city: string;
+  district: string;
+  neighborhood: string;
+  addressLine: string;
+  postalCode: string;
+}
+
+export interface CheckoutPreferences {
+  giftWrapping: boolean;
+  giftNote: string;
+  notes: string;
+}
+
+export interface GuestCheckoutDraft {
+  details: GuestCheckoutDetails;
+  preferences: CheckoutPreferences;
+  updatedAt: string;
+}
+
+export interface CheckoutReceipt {
+  orderId: string;
+  orderNumber: string;
+  email: string;
+  isGuest: boolean;
+  totalAmount: Money;
+  completedAt: string;
+}
+
 export interface Payment {
   id: string;
   orderId: string;
@@ -187,6 +221,7 @@ export interface AppContent {
   search: Record<string, string>;
   auth: Record<string, string>;
   cart: Record<string, string>;
+  checkout: Record<string, string>;
   profile: Record<string, string>;
   common: Record<string, string>;
 }

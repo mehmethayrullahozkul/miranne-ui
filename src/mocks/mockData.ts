@@ -62,6 +62,19 @@ export const menuItems: MenuItem[] = [
 ];
 
 export const content: AppContent = {
+  checkout: {
+    title: 'Güvenli ödeme', emptyTitle: 'Ödeme', empty: 'Sepetiniz boş.', memberFlow: 'Üye alışverişi', guestFlow: 'Misafir alışverişi',
+    memberGreeting: 'Hesabınızla devam ediyorsunuz', memberHint: 'Kayıtlı adresinizi seçin; siparişiniz hesabınıza otomatik olarak eklenecek.',
+    guestTitle: 'Üye olmadan devam edin', guestHint: 'Bilgileriniz yalnızca bu siparişin teslimatı ve takibi için kullanılacak.',
+    loginQuestion: 'Zaten hesabınız var mı?', loginBenefit: 'Giriş yaparak kayıtlı adreslerinizi kullanabilir ve siparişinizi hesabınızdan takip edebilirsiniz.', loginAction: 'Giriş yap ve devam et',
+    localDraftHint: 'Teslimat taslağınız bu cihazda otomatik kaydedilir. Kart bilgileriniz kaydedilmez.', deliveryTitle: 'Teslimat bilgileri', savedAddresses: 'Kayıtlı adresler', noAddress: 'Ödeme için hesabınıza önce bir teslimat adresi ekleyin.', manageAddresses: 'Adreslerime git',
+    firstName: 'Ad', lastName: 'Soyad', email: 'E-posta', phone: 'Telefon', addressTitle: 'Adres başlığı', city: 'Şehir', district: 'İlçe', neighborhood: 'Mahalle', addressLine: 'Açık adres', postalCode: 'Posta kodu',
+    preferencesTitle: 'Sipariş notları', giftWrapping: 'Hediye paketi istiyorum', giftNote: 'Hediye notu', notes: 'Sipariş notu', createOrder: 'Siparişi oluştur ve ödemeye geç', creatingOrder: 'Sipariş oluşturuluyor…',
+    paymentTitle: 'Kart bilgileri', paymentHint: 'Kart bilgileriniz yalnızca ödeme başlatılırken kullanılır ve cihazda saklanmaz.', cardHolderName: 'Kart üzerindeki ad', cardNumber: 'Kart numarası', expireMonth: 'Son kullanma ayı', expireYear: 'Son kullanma yılı', cvc: 'CVC', startPayment: '3D Secure ödemeyi başlat', startingPayment: 'Ödeme başlatılıyor…',
+    verificationTitle: '3D Secure doğrulama', verificationHint: 'Banka doğrulama ekranını tamamladıktan sonra aşağıdaki düğmeye dokunun.', confirmPayment: 'Doğrulamayı tamamladım', checkingPayment: 'Ödeme kontrol ediliyor…',
+    successTitle: 'Siparişiniz alındı', successMember: 'Siparişinizi hesabınızdaki Siparişlerim alanından takip edebilirsiniz.', successGuest: 'Sipariş numaranızı saklayın. Bu numarayla Sipariş Takibi ekranından durumunu görebilirsiniz.', orderNumber: 'Sipariş numarası', continueShopping: 'Alışverişe dön', viewOrders: 'Siparişlerimi gör', trackOrder: 'Siparişi takip et',
+    summaryTitle: 'Sipariş özeti', products: 'Ürünler', shipping: 'Kargo', free: 'Ücretsiz', total: 'Toplam', orderError: 'Sipariş oluşturulamadı.', paymentError: 'Ödeme başlatılamadı.', pendingPayment: 'Ödeme doğrulaması henüz tamamlanmadı.',
+  },
   brandName: 'Miranne',
   header: { menu: 'Menüyü aç', search: 'Ara', account: 'Hesabım', cart: 'Sepetim', home: 'Ana sayfa' },
   home: { brandMark: 'M', collectionEyebrow: 'El yapımı • Sana özel', collectionTitle: 'Yeni koleksiyonu keşfet', collectionAction: 'Tümünü Gör', aboutTitle: 'Küçük detaylar, büyük anlamlar', aboutText: 'Her Miranne parçası, günlük anlarınıza renk katmak için küçük partiler halinde elde hazırlanır.', helpTitle: 'Yardıma mı ihtiyacın var?', helpText: 'Ürünler ve sipariş süreciyle ilgili bize her zaman ulaşabilirsin.' },

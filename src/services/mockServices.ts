@@ -103,15 +103,27 @@ export function createMockServices(environment: RuntimeEnvironment): MiranneServ
       async check(id) { return wait((load().favorites[currentUser(environment).id] ?? []).includes(id)); },
     },
     orders: {
-      list: async (pageNumber = 0, size = 20) => wait(page(load().orders, pageNumber, size)),
+      list: async (pageNumber = 0, size = 20) => {
+        const state = load();
+        const items = authSession.getTokens() ? state.orders.filter((order) => order.userId === currentUser(environment).id) : [];
+        return wait(page(items, pageNumber, size));
+      },
       async create(input) { const state = load(); const cart = cartFromState(state, environment); const address = state.addresses.find((item) => item.id === input.shippingAddressId) ?? state.addresses[0]; const order = createOrder(cart, address, currentUser(environment).id, input); state.orders.unshift(order); state.carts[currentKey(environment)] = []; save(state); return wait(order); },
       async createGuest(input) { const state = load(); const items = input.items.flatMap((line) => { const product = state.products.find((item) => item.id === line.productId); return product ? [{ product, quantity: line.quantity }] : []; }); const cart: Cart = { items, itemCount: items.length, totalAmount: { amount: items.reduce((sum, item) => sum + item.product.price * item.quantity, 0), currency: 'TRY' } }; const address: Address = { ...input.shippingAddress, id: crypto.randomUUID(), isDefault: false }; const order = createOrder(cart, address, undefined, input); state.orders.unshift(order); save(state); return wait(order); },
       async track(orderNumber) { const order = load().orders.find((item) => item.orderNumber === orderNumber); if (!order) throw new Error('Sipariş bulunamadı.'); return wait(order); },
     },
     coupons: { async validate(code, orderTotal) { const coupon = load().coupons.find((item) => item.active && item.code.toUpperCase() === code.toUpperCase()); if (!coupon) throw new Error('Kupon bulunamadı.'); const amount = coupon.discountType === 'PERCENTAGE' ? orderTotal * coupon.discountValue / 100 : coupon.discountValue; return wait({ code: coupon.code, discountAmount: { amount, currency: 'TRY' } }); } },
     payments: {
-      async initialize(input) { return wait(`<html><body style="font-family:sans-serif;display:grid;place-items:center;min-height:100vh"><form><h2>Miranne 3D Secure</h2><p>${input.orderId} numaralı sipariş için doğrulama tamamlandı.</p><button type="button">Ödemeyi Onayla</button></form></body></html>`); },
-      async getByOrderId(orderId) { const order = load().orders.find((item) => item.id === orderId); return wait({ id: `payment-${orderId}`, orderId, amount: order?.totalAmount ?? TRY, status: order?.paymentStatus ?? 'PENDING', paymentMethod: 'CARD', createdAt: new Date().toISOString() }); },
+      async initialize(input) {
+        const state = load();
+        const order = state.orders.find((item) => item.id === input.orderId);
+        if (!order) throw new Error('Sipariş bulunamadı.');
+        const now = new Date().toISOString();
+        order.statusHistory.push({ fromStatus: order.status, toStatus: 'PAYMENT_RECEIVED', changedAt: now, note: 'Mock 3D Secure onayı' });
+        order.status = 'PAYMENT_RECEIVED'; order.paymentStatus = 'COMPLETED'; order.updatedAt = now; save(state);
+        return wait(`<html lang="tr"><body style="font-family:-apple-system,BlinkMacSystemFont,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#fafafa;color:#181818"><main style="max-width:420px;padding:36px;text-align:center"><div style="width:54px;height:54px;margin:0 auto 18px;border-radius:50%;display:grid;place-items:center;background:#e7f5eb;color:#287343;font-size:28px">✓</div><h2>Miranne 3D Secure</h2><p style="color:#666;line-height:1.5">Banka doğrulaması başarıyla tamamlandı.</p></main></body></html>`);
+      },
+      async getByOrderId(orderId) { const order = load().orders.find((item) => item.id === orderId); return wait({ id: `payment-${orderId}`, orderId, amount: order?.totalAmount ?? TRY, status: order?.paymentStatus ?? 'PENDING', paymentMethod: 'CARD', paidAt: order?.paymentStatus === 'COMPLETED' ? order.updatedAt : undefined, createdAt: order?.createdAt ?? new Date().toISOString() }); },
     },
     admin: {
       async getDashboard(): Promise<DashboardStats> { const state = load(); return wait({ totalOrders: state.orders.length, pendingOrders: state.orders.filter((item) => item.status === 'PENDING_PAYMENT').length, todayRevenue: { amount: state.orders.reduce((sum, item) => sum + item.totalAmount.amount, 0), currency: 'TRY' }, weekRevenue: TRY, monthRevenue: TRY, lowStockAlerts: state.products.filter((item) => item.stockQuantity < 5).map((item) => ({ productId: item.id, productName: item.name, quantity: item.stockQuantity })) }); },

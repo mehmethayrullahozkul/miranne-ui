@@ -12,7 +12,7 @@ interface AppContextValue {
   navigate: (route: string) => void; setDrawerOpen: (open: boolean) => void; setSelectedCategory: (category: ProductCategory) => void;
   addToCart: (product: Product) => Promise<void>; updateCartQuantity: (productId: string, quantity: number) => Promise<void>;
   clearCart: () => Promise<void>;
-  retryBootstrap: () => Promise<void>; loginUser: () => Promise<void>; completeLogin: () => Promise<string>;
+  retryBootstrap: () => Promise<void>; loginUser: (returnTo?: string) => Promise<void>; completeLogin: () => Promise<string>;
   registerUser: (payload: RegisterPayload) => Promise<void>; requestReset: (email: string) => Promise<void>;
   submitReset: (password: string, token: string) => Promise<void>; logout: () => Promise<void>;
 }
@@ -70,15 +70,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (user) await services.cart.clear(); else localStorage.removeItem(GUEST_CART_KEY);
     setCartItems([]);
   }, [services.cart, user]);
-  const loginUser = useCallback(async () => {
-    await services.auth.beginLogin(route);
+  const loginUser = useCallback(async (returnTo?: string) => {
+    const destination = returnTo ?? route;
+    await services.auth.beginLogin(destination);
     if (environment.profile === 'mock') {
       const profile = await services.auth.getProfile(); setUser(profile);
       const guest = data ? readGuestCart(data.products) : [];
       for (const item of guest) await services.cart.add(item.product.id, item.quantity);
       localStorage.removeItem(GUEST_CART_KEY);
       const cart = await services.cart.get(); setCartItems(cart.items);
-      navigate(ROUTES.PROFILE);
+      navigate(destination === ROUTES.LOGIN ? ROUTES.PROFILE : destination);
     }
   }, [data, environment.profile, navigate, route, services]);
   const completeLogin = useCallback(async () => {
