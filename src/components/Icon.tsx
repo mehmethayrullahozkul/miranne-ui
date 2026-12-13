@@ -13,6 +13,7 @@ const paths: Record<IconName, ReactNode> = {
   minus: <><path d="M5 12h14" /></>,
   plus: <><path d="M5 12h14M12 5v14" /></>,
   check: <><path d="m5 12 4 4L19 6" /></>,
+  heart: <><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20Z" /></>,
   chevron: <><path d="m9 6 6 6-6 6" /></>,
 };
 

@@ -4,8 +4,10 @@ import { AppProvider } from './context/AppContext';
 import { RuntimeProvider } from './context/RuntimeContext';
 import { loadRuntimeEnvironment } from './config/runtimeConfig';
 import { createServices } from './services/serviceFactory';
+import './styles/fonts.css';
 import './styles/tokens.css';
-import './styles/global.css';
+import './styles/base.css';
+import './styles/components.css';
 
 async function bootstrap() {
   const root = createRoot(document.getElementById('root')!);

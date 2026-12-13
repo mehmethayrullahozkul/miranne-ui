@@ -1,0 +1,47 @@
+import { Badge } from '../../components/Badge';
+import { PrimaryButton } from '../../components/PrimaryButton';
+import { useRuntime } from '../../context/RuntimeContext';
+import { formatCurrency } from '../../utils/formatters';
+import { useLoad } from './adminHooks';
+import { adminHref, openAdmin, pageOf, type AdminRoute } from './adminRoute';
+import { AdminHeader, FilterSelect, Loaded, PagedList, SearchBox } from './adminUi';
+import { StockEditor } from './StockEditor';
+
+const STATES: Array<[string, string]> = [['', 'Tüm ürünler'], ['acik', 'Satışta'], ['kapali', 'Satıştan kaldırılmış']];
+const ACTIVE: Record<string, boolean | undefined> = { acik: true, kapali: false };
+
+export function ProductsSection({ route }: { route: AdminRoute }) {
+  const { services } = useRuntime();
+  const keyword = route.params.get('ara') ?? ''; const active = ACTIVE[route.params.get('satis') ?? '']; const page = pageOf(route);
+  const state = useLoad(() => services.admin.searchProducts({ keyword, active, page }), [active, keyword, page, services]);
+  return (
+    <>
+      <AdminHeader title="Ürünler" note={state.data && `${state.data.totalElements} ürün`}>
+        <PrimaryButton fullWidth={false} onClick={() => openAdmin(adminHref('products', 'yeni'))}>Yeni ürün</PrimaryButton>
+      </AdminHeader>
+      <div className="admin-toolbar">
+        <SearchBox route={route} label="Ürün adı veya SKU" />
+        <FilterSelect route={route} name="satis" label="Satış durumu" options={STATES} />
+      </div>
+      <Loaded {...state}>
+        {(result) => (
+          <PagedList route={route} result={result} empty="Henüz ürün yok">
+            <table className="admin-table">
+              <thead><tr><th>Ürün</th><th className="number">Fiyat</th><th>Stok</th><th>Satış</th></tr></thead>
+              <tbody>
+                {result.content.map((product) => (
+                  <tr key={product.id}>
+                    <td><div className="product-cell"><img src={product.imageUrl} alt="" loading="lazy" /><span><a className="row-link" href={adminHref('products', product.id)}>{product.name}</a><small>{product.sku}</small></span></div></td>
+                    <td data-label="Fiyat" className="number"><b>{formatCurrency(product.price)}</b>{product.originalPrice && <small><del>{formatCurrency(product.originalPrice)}</del></small>}</td>
+                    <td data-label="Stok"><StockEditor product={product} onSaved={state.reload} /></td>
+                    <td data-label="Satış"><Badge tone={product.active ? 'success' : undefined}>{product.active ? 'Satışta' : 'Kaldırıldı'}</Badge>{product.featured && <small>Öne çıkan</small>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </PagedList>
+        )}
+      </Loaded>
+    </>
+  );
+}

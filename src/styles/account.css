@@ -1,0 +1,70 @@
+/* Giriş, kayıt, şifre */
+.auth-page { padding: var(--space-7) 20px var(--space-8); }
+.auth-card, .register-teaser { max-width: 460px; margin-right: auto; margin-left: auto; }
+.auth-card > p, .register-teaser p { color: var(--color-muted); }
+.auth-card > .page-error { color: var(--color-danger); }
+.auth-card form { display: grid; gap: var(--space-4); margin-top: var(--space-5); }
+.auth-card form .primary-button { margin-top: var(--space-2); }
+.auth-resend, .auth-forgot { justify-self: start; }
+.oauth-login-actions { display: grid; gap: var(--space-3); margin-top: var(--space-5); }
+.oauth-login-actions small { color: var(--color-muted); font-size: var(--text-sm); }
+.register-teaser { margin-top: var(--space-7); padding: var(--space-5); border-radius: var(--radius-card); background: var(--color-mist); }
+.register-teaser h2 { margin-bottom: var(--space-2); }
+
+/* Hesabım */
+.profile-layout { display: grid; gap: var(--space-6); align-items: start; }
+.profile-menu { border-top: 1px solid var(--color-line); }
+.profile-menu button { display: flex; width: 100%; min-height: 56px; align-items: center; justify-content: space-between; padding: 0 var(--space-2); border: 0; border-bottom: 1px solid var(--color-line); background: transparent; font-size: var(--text-md); font-weight: 600; cursor: pointer; }
+.profile-menu button:hover { background: var(--color-mist); }
+.profile-forms { display: grid; min-width: 0; gap: var(--space-5); }
+.form-field input[readonly] { border-color: var(--color-line); background: var(--color-mist); color: var(--color-muted); }
+
+/* Kartlar ve formlar */
+.address-card, .account-form-card, .checkout-summary, .order-card { border: 1px solid var(--color-line); border-radius: var(--radius-card); background: var(--color-surface); }
+.address-grid { display: grid; gap: var(--space-4); margin-bottom: var(--space-6); }
+.address-card { display: flex; flex-direction: column; justify-content: space-between; padding: var(--space-5); }
+.address-card header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-2); }
+.address-card h2 { margin: 0; font-size: var(--text-lg); }
+.address-card p { margin: 0; color: var(--color-muted); }
+.address-card p b { color: var(--color-text); }
+.address-card footer { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); margin-top: var(--space-4); }
+.address-card .text-link { min-height: var(--tap-size); }
+.account-form-card { padding: var(--space-5); }
+.account-form-card > h2, .checkout-summary h2 { margin-bottom: var(--space-4); font-size: var(--text-lg); }
+.account-form { display: grid; gap: var(--space-4); }
+
+/* Kuponlar */
+.coupon-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--space-4); }
+.coupon-card { padding: var(--space-5); border: 1px solid var(--color-line); border-radius: var(--radius-card); background: var(--color-surface); }
+.coupon-card h2 { margin: 0; font-size: var(--text-lg); }
+.coupon-card p { margin: 0; color: var(--color-muted); font-size: var(--text-sm); }
+.coupon-card .coupon-code { display: flex; min-height: var(--tap-size); flex-wrap: wrap; align-items: center; gap: 0 var(--space-3); color: var(--color-text); font-size: inherit; overflow-wrap: anywhere; }
+.coupon-card ul { margin: 0 0 var(--space-3); padding-left: 20px; }
+
+/* Siparişler */
+.order-list { display: grid; gap: var(--space-5); }
+.order-card { padding: var(--space-5); }
+.order-card header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-2) var(--space-5); margin-bottom: var(--space-5); }
+.order-card header h2 { margin: 0; }
+.order-card header p { margin: 0; color: var(--color-muted); font-size: var(--text-sm); }
+.order-note { margin: var(--space-4) 0 0; overflow-wrap: anywhere; }
+.order-card > ul { margin: var(--space-5) 0 0; padding: 0; list-style: none; }
+.order-card > ul li { display: flex; justify-content: space-between; gap: var(--space-4); padding: 10px 0; border-top: 1px solid var(--color-line); }
+.order-card .order-totals { margin: 0; padding-top: var(--space-2); border-top: 1px solid var(--color-line); }
+.order-card > a { display: inline-flex; min-height: var(--tap-size); align-items: center; margin-top: var(--space-2); color: var(--color-primary); font-weight: 600; text-underline-offset: 3px; }
+.tracking-form { display: grid; max-width: 820px; gap: var(--space-4); margin-bottom: var(--space-6); }
+.tracking-result { max-width: 820px; }
+
+@media (max-width: 599px) {
+  .order-card header { flex-direction: column; }
+}
+
+@media (min-width: 768px) {
+  .profile-layout { grid-template-columns: 260px minmax(0, 1fr); gap: var(--space-7); }
+  .account-form.password-form { grid-template-columns: minmax(0, 1fr); max-width: 380px; }
+  .address-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .account-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .account-form .wide { grid-column: 1 / -1; }
+  .account-form > .primary-button { justify-self: start; }
+  .tracking-form { grid-template-columns: 1fr 1fr auto; align-items: end; }
+}

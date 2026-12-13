@@ -1,5 +1,4 @@
 export type AppShell = 'storefront' | 'admin';
-export type AppProfile = 'mock' | 'prod';
 
 interface OAuthClientConfig {
   clientId: string;
@@ -17,7 +16,6 @@ export interface RuntimeConfig {
 export interface RuntimeEnvironment {
   config: RuntimeConfig;
   shell: AppShell;
-  profile: AppProfile;
 }
 
 function isStringArray(value: unknown): value is string[] {
@@ -49,8 +47,7 @@ export async function loadRuntimeEnvironment(): Promise<RuntimeEnvironment> {
   const response = await fetch('/config/app-config.json', { cache: 'no-store' });
   if (!response.ok) throw new Error('Uygulama yapılandırması yüklenemedi.');
   const config = validateConfig(await response.json());
-  const profile: AppProfile = import.meta.env.VITE_APP_PROFILE === 'prod' ? 'prod' : 'mock';
-  return { config, profile, shell: resolveShell(config) };
+  return { config, shell: resolveShell(config) };
 }
 
 export function oauthRedirectUri(environment: RuntimeEnvironment): string {

@@ -3,13 +3,19 @@ const PKCE_KEY = 'miranne.auth.pkce';
 
 export interface TokenSet {
   accessToken: string;
-  refreshToken: string;
+  refreshToken?: string;
   expiresAt: number;
   scope: string;
   idToken?: string;
 }
 
 interface PkceState { verifier: string; state: string; returnTo: string }
+
+/** Sayfa, yetkilendirme sunucusundan `/callback?code=…` (ya da `?error=…`) ile mi açıldı? */
+export function isOAuthCallback(): boolean {
+  const params = new URLSearchParams(window.location.search);
+  return window.location.pathname === '/callback' && (params.has('code') || params.has('error'));
+}
 
 export const authSession = {
   getTokens(): TokenSet | null {

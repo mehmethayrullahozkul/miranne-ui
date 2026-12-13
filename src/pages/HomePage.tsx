@@ -1,33 +1,53 @@
-import { CategoryTabs } from '../components/CategoryTabs';
-import { HeroCarousel } from '../components/HeroCarousel';
-import { ProductGrid } from '../components/ProductGrid';
+import { CategoryString } from '../components/CategoryString';
+import { EmptyState } from '../components/EmptyState';
+import { Hero } from '../components/Hero';
 import { PrimaryButton } from '../components/PrimaryButton';
-import { ROUTES } from '../constants/app';
+import { ProductGrid } from '../components/ProductGrid';
+import { ProductGridSkeleton } from '../components/Skeleton';
+import { FEATURED_LIMIT, ROUTES } from '../constants/app';
+import { storyImage } from '../content/storefrontContent';
 import { useApp } from '../hooks/useApp';
+import { useProducts } from '../hooks/useProducts';
+import { filtersRoute } from '../utils/catalog';
+
+const NEW_LIMIT = 4;
 
 export function HomePage() {
-  const { data, selectedCategory, navigate } = useApp();
+  const { data, navigate } = useApp();
+  const featured = useProducts({ featured: true, size: FEATURED_LIMIT });
+  const newest = useProducts({ featured: false, sort: 'NEWEST', size: NEW_LIMIT });
   if (!data) return null;
-  const featuredProducts = data.products.filter((product) => product.featured && (selectedCategory === 'all' || product.category === selectedCategory));
+  const { home } = data.content;
+  const newProducts = newest.page?.content ?? [];
+  const featuredProducts = () => {
+    if (featured.error) return <p className="page-error" role="alert">{featured.error}</p>;
+    if (!featured.page) return <ProductGridSkeleton />;
+    return featured.page.content.length
+      ? <ProductGrid products={featured.page.content} />
+      : <EmptyState title={home.collectionEmpty} actionLabel={home.heroAction} onAction={() => navigate(ROUTES.PRODUCTS)} />;
+  };
 
   return (
     <main>
-      <HeroCarousel />
-      <CategoryTabs navigateOnSelect />
-      <section className="content-section home-products">
-        <div className="section-heading">
-          <div><span>{data.content.home.collectionEyebrow}</span><h1>{data.content.home.collectionTitle}</h1></div>
-          <button onClick={() => navigate(ROUTES.PRODUCTS)}>{data.content.home.collectionAction}</button>
-        </div>
-        <ProductGrid products={featuredProducts} emptyText={data.content.products.empty} />
+      <Hero />
+      <CategoryString />
+      <section className="content-section">
+        <div className="section-heading"><h2>{home.collectionTitle}</h2><button className="text-link" onClick={() => navigate(ROUTES.PRODUCTS)}>{home.collectionAction}</button></div>
+        {featuredProducts()}
       </section>
+      {newProducts.length === NEW_LIMIT && (
+        <section className="content-section new-products">
+          <div className="section-heading"><h2>{home.newTitle}</h2><button className="text-link" onClick={() => navigate(filtersRoute({ sort: 'newest' }))}>{home.collectionAction}</button></div>
+          <ProductGrid products={newProducts} />
+        </section>
+      )}
       <section className="story-panel" id="about">
-        <span className="story-mark">{data.content.home.brandMark}</span>
-        <div><h2>{data.content.home.aboutTitle}</h2><p>{data.content.home.aboutText}</p></div>
+        <div className="story-image"><img src={storyImage} alt="" loading="lazy" /></div>
+        <div className="story-copy"><h2>{home.aboutTitle}</h2><p>{home.aboutText}</p><PrimaryButton fullWidth={false} onClick={() => navigate(ROUTES.PRODUCTS)}>{home.aboutAction}</PrimaryButton></div>
       </section>
-      <section className="help-panel" id="help">
-        <h2>{data.content.home.helpTitle}</h2><p>{data.content.home.helpText}</p>
-        <PrimaryButton variant="secondary" onClick={() => navigate(ROUTES.PROFILE)}>{data.content.header.account}</PrimaryButton>
+      <section className="help-panel">
+        <div><h2>{home.helpTitle}</h2><p>{home.helpText}</p></div>
+        <PrimaryButton variant="secondary" fullWidth={false} onClick={() => navigate(ROUTES.TRACK_ORDER)}>{home.helpAction}</PrimaryButton>
       </section>
     </main>
   );

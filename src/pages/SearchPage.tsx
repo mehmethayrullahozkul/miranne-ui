@@ -1,29 +1,50 @@
-import { useEffect, useState } from 'react';
+import { CategoryTabs } from '../components/CategoryTabs';
+import { EmptyState } from '../components/EmptyState';
 import { Icon } from '../components/Icon';
+import { PageTitle } from '../components/PageTitle';
+import { Pagination } from '../components/Pagination';
 import { ProductGrid } from '../components/ProductGrid';
+import { ProductGridSkeleton } from '../components/Skeleton';
+import { FEATURED_LIMIT, MAX_KEYWORD_LENGTH, PRODUCTS_PER_PAGE, ROUTES } from '../constants/app';
 import { useApp } from '../hooks/useApp';
-import type { Product } from '../models';
-import { useRuntime } from '../context/RuntimeContext';
+import { useDebounced } from '../hooks/useDebounced';
+import { useProducts } from '../hooks/useProducts';
+import { pageFrom } from '../utils/catalog';
+
+function searchRoute(query: string, page = 0): string {
+  const params = new URLSearchParams({ ...(query && { q: query }), ...(page > 0 && { page: String(page + 1) }) }).toString();
+  return params ? `${ROUTES.SEARCH}?${params}` : ROUTES.SEARCH;
+}
 
 export function SearchPage() {
-  const { data } = useApp();
-  const { services } = useRuntime();
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState<Product[]>([]);
-  const [searching, setSearching] = useState(false);
-  useEffect(() => {
-    if (!query.trim()) { setResults([]); setSearching(false); return; }
-    setSearching(true);
-    const timer = window.setTimeout(() => { void services.catalog.getProducts({ keyword: query.trim(), size: 100 }).then((page) => setResults(page.content)).finally(() => setSearching(false)); }, 250);
-    return () => window.clearTimeout(timer);
-  }, [query, services]);
+  const { data, route, navigate, replaceRoute } = useApp();
+  // Aranan kelime ve sayfa adreste tutulur: üründen geri dönünce arama kaybolmaz.
+  const params = new URLSearchParams(route.split('?')[1] ?? '');
+  const query = (params.get('q') ?? '').slice(0, MAX_KEYWORD_LENGTH);
+  const typed = query.trim();
+  const keyword = useDebounced(typed);
+  // Henüz bir şey aranmadıysa öne çıkan ürünler önerilir.
+  const { page: result, loading, error } = useProducts(keyword ? { keyword, page: pageFrom(params), size: PRODUCTS_PER_PAGE } : { featured: true, size: FEATURED_LIMIT });
   if (!data) return null;
+  const copy = data.content.search;
+  const waiting = loading || keyword !== typed;
 
   return (
     <main className="search-page">
-      <div className="search-field"><Icon name="search" size={17} /><input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} aria-label={data.content.search.title} placeholder={data.content.search.placeholder} /></div>
-      {!query && <div className="search-prompt"><Icon name="search" size={28} /><p>{data.content.search.prompt}</p></div>}
-      {query && <section className="search-results"><div className="title-row"><h1>{data.content.search.title}</h1><span>{searching ? 'Aranıyor…' : `${results.length} ${data.content.search.resultSuffix}`}</span></div><ProductGrid products={results} emptyText={data.content.search.noResult} /></section>}
+      <h1 className="visually-hidden">{copy.title}</h1>
+      <div className="search-field"><Icon name="search" size={20} /><input type="search" autoFocus maxLength={MAX_KEYWORD_LENGTH} value={query} onChange={(event) => replaceRoute(searchRoute(event.target.value))} aria-label={copy.placeholder} placeholder={copy.placeholder} /></div>
+      {!typed && <CategoryTabs />}
+      {waiting ? <ProductGridSkeleton />
+        : error || !result ? <p className="page-error" role="alert">{error}</p>
+        : !typed ? result.content.length > 0 && <section><div className="section-heading"><h2>{data.content.home.collectionTitle}</h2></div><ProductGrid products={result.content} /></section>
+        : result.totalElements ? (
+          <section>
+            <PageTitle title={`“${typed}”`} subtitle={`${result.totalElements} ${copy.resultSuffix}`} />
+            <ProductGrid products={result.content} />
+            <Pagination page={result.page} totalPages={result.totalPages} onOpen={(page) => navigate(searchRoute(query, page))} />
+          </section>
+        )
+        : <EmptyState title={copy.noResult} text={copy.noResultHint} actionLabel={data.content.products.showAll} onAction={() => navigate(ROUTES.PRODUCTS)} />}
     </main>
   );
 }

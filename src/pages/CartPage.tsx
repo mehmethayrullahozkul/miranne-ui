@@ -1,32 +1,40 @@
 import { CartItem } from '../components/CartItem';
+import { CouponField } from '../components/CouponField';
+import { EmptyState } from '../components/EmptyState';
 import { Icon } from '../components/Icon';
+import { OrderTotals } from '../components/OrderTotals';
+import { PageTitle } from '../components/PageTitle';
 import { PrimaryButton } from '../components/PrimaryButton';
-import { APP_CONFIG, ROUTES } from '../constants/app';
+import { ROUTES } from '../constants/app';
 import { useApp } from '../hooks/useApp';
+import { useCoupon } from '../hooks/useCoupon';
 import { formatCurrency } from '../utils/formatters';
 
 export function CartPage() {
   const { data, cartItems, cartCount, cartTotal, navigate } = useApp();
+  const coupon = useCoupon();
   if (!data) return null;
   const copy = data.content.cart;
-  if (!cartItems.length) return (
-    <main className="empty-cart-page">
-      <div className="cart-title"><Icon name="bag" /><h1>{copy.title} ({cartCount})</h1></div>
-      <div className="empty-cart-message"><Icon name="bag" size={30} /><p>{copy.empty}</p></div>
-      <PrimaryButton onClick={() => navigate(ROUTES.PRODUCTS)}>{copy.startShopping}</PrimaryButton>
-    </main>
-  );
-  const shippingComplete = cartTotal >= APP_CONFIG.freeShippingThreshold;
-  const progress = Math.min(100, cartTotal / APP_CONFIG.freeShippingThreshold * 100);
+  if (!cartItems.length) return <main className="page-with-padding"><PageTitle title={copy.title} /><EmptyState title={copy.empty} text={copy.emptyHint} actionLabel={copy.startShopping} onAction={() => navigate(ROUTES.PRODUCTS)} /></main>;
+  const discount = coupon.applied?.discount ?? 0;
+  const total = cartTotal - discount;
   return (
     <main className="cart-page">
-      <div className="cart-title"><Icon name="bag" /><h1>{copy.title} ({cartCount})</h1></div>
-      <div className="shipping-progress"><p>{shippingComplete ? copy.shippingComplete : copy.shippingHint}</p><span><i style={{ width: `${progress}%` }} /></span></div>
-      <section className="cart-list">{cartItems.map((item) => <CartItem key={item.product.id} item={item} />)}</section>
-      <footer className="cart-summary">
-        <div><strong>{copy.total}</strong><b>{formatCurrency(cartTotal)}</b></div>
-        <div className="cart-summary-actions"><PrimaryButton onClick={() => navigate(ROUTES.CHECKOUT)}>{copy.checkout}</PrimaryButton><PrimaryButton variant="secondary" onClick={() => navigate(ROUTES.PRODUCTS)}>{copy.continue}</PrimaryButton></div>
-      </footer>
+      <PageTitle title={copy.title} subtitle={`${cartCount} ${data.content.products.resultSuffix}`} />
+      <p className="shipping-note"><Icon name="check" size={18} />{copy.shippingNote}</p>
+      <div className="cart-layout">
+        <section className="cart-list">{cartItems.map((item) => <CartItem key={item.product.id} item={item} />)}</section>
+        <aside className="cart-summary">
+          <h2>{data.content.checkout.summaryTitle}</h2>
+          <CouponField coupon={coupon} />
+          <OrderTotals subtotal={cartTotal} discount={discount} couponCode={coupon.applied?.code} total={total} />
+          <div className="cart-checkout">
+            <strong>{formatCurrency(total)}</strong>
+            <PrimaryButton onClick={() => navigate(ROUTES.CHECKOUT)}>{copy.checkout}</PrimaryButton>
+          </div>
+          <PrimaryButton variant="secondary" onClick={() => navigate(ROUTES.PRODUCTS)}>{copy.continue}</PrimaryButton>
+        </aside>
+      </div>
     </main>
   );
 }

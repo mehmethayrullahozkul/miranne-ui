@@ -1,29 +1,43 @@
 import { useState, type FormEvent } from 'react';
 import { FormField } from '../components/FormField';
 import { PrimaryButton } from '../components/PrimaryButton';
+import { ROUTES } from '../constants/app';
 import { useApp } from '../hooks/useApp';
-import { isNonEmpty } from '../utils/validation';
+import { hasErrors, isNonEmpty, passwordRules, validate, type FieldErrors } from '../utils/validation';
 
 export function ResetPasswordPage() {
-  const { data, submitReset } = useApp();
+  const { data, navigate, submitReset } = useApp();
+  const [code, setCode] = useState(() => new URLSearchParams(window.location.search).get('token') ?? '');
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [submitError, setSubmitError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   if (!data) return null;
   const copy = data.content.auth;
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const nextErrors: Record<string, string> = {};
-    if (!isNonEmpty(password)) nextErrors.password = copy.requiredField;
+    const nextErrors: FieldErrors = validate({ password }, passwordRules);
+    if (!isNonEmpty(code)) nextErrors.code = copy.requiredField;
     if (password !== confirmation) nextErrors.confirmation = copy.passwordMismatch;
-    setErrors(nextErrors);
-    if (Object.keys(nextErrors).length) return;
+    setErrors(nextErrors); setSubmitError('');
+    if (hasErrors(nextErrors)) return;
     setSubmitting(true);
-    const token = new URLSearchParams(window.location.search).get('token') ?? '';
-    if (!token) { setErrors({ token: 'Şifre sıfırlama bağlantısı geçersiz.' }); setSubmitting(false); return; }
-    await submitReset(password, token);
-    setSubmitting(false);
+    try { await submitReset(password, code.trim()); }
+    catch (caught) { setSubmitError(caught instanceof Error ? caught.message : 'Şifre güncellenemedi.'); }
+    finally { setSubmitting(false); }
   };
-  return <main className="auth-page focused-auth"><section className="auth-card"><h1>{copy.resetTitle}</h1><p>{copy.resetSubtitle}</p>{errors.token && <p className="field-error">{errors.token}</p>}<form onSubmit={submit} noValidate><FormField id="reset-password" type="password" label={copy.password} value={password} error={errors.password} onChange={(e) => setPassword(e.target.value)} /><FormField id="reset-confirmation" type="password" label={copy.passwordConfirmation} value={confirmation} error={errors.confirmation} onChange={(e) => setConfirmation(e.target.value)} /><PrimaryButton disabled={submitting}>{copy.sendAction}</PrimaryButton></form></section></main>;
+  return (
+    <main className="auth-page"><section className="auth-card">
+      <h1>{copy.resetTitle}</h1><p>{copy.resetSubtitle}</p>
+      {submitError && <p className="page-error" role="alert">{submitError}</p>}
+      <form onSubmit={submit} noValidate>
+        <FormField id="reset-code" label={copy.resetCode} autoComplete="one-time-code" value={code} error={errors.code} onChange={(e) => setCode(e.target.value)} />
+        <FormField id="reset-password" type="password" label={copy.newPassword} autoComplete="new-password" value={password} error={errors.password} onChange={(e) => setPassword(e.target.value)} />
+        <FormField id="reset-confirmation" type="password" label={copy.passwordConfirmation} autoComplete="new-password" value={confirmation} error={errors.confirmation} onChange={(e) => setConfirmation(e.target.value)} />
+        <button className="text-link auth-resend" type="button" onClick={() => navigate(ROUTES.FORGOT_PASSWORD)}>{copy.resendCode}</button>
+        <PrimaryButton disabled={submitting}>{copy.sendAction}</PrimaryButton>
+      </form>
+    </section></main>
+  );
 }

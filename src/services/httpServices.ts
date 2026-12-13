@@ -1,43 +1,81 @@
 import type { RuntimeEnvironment } from '../config/runtimeConfig';
-import type { Address, Cart, Category, Coupon, DashboardStats, Money, Order, PageResult, Payment, Product, User } from '../models';
+import fallbackProductImage from '../../images/gorsel_2.png';
+import type { Address, AdminOrder, BankTransferDetails, Cart, Category, Coupon, CouponAssignment, CustomerCoupon, DashboardStats, Money, Order, PageResult, Product, User } from '../models';
 import { authSession, createPkceChallenge, randomUrlSafe } from './authSession';
 import type { CategoryInput, CouponInput, MiranneServices, ProductInput } from './contracts';
-import { HttpClient } from './httpClient';
+import { ApiError, HttpClient } from './httpClient';
+import { mockLegalDocuments, mockStoreInfo } from '../content/storeInfo.mock';
 
 interface MoneyDto { amount?: number; currency?: string }
 interface ImageDto { id?: string; url?: string; altText?: string; displayOrder?: number; isPrimary?: boolean }
 interface ProductDto { id?: string; name?: string; slug?: string; description?: string; sku?: string; price?: MoneyDto; effectivePrice?: MoneyDto; discountPercentage?: number; stockStatus?: Product['stockStatus']; stockQuantity?: number; categoryId?: string; images?: ImageDto[]; active?: boolean; featured?: boolean }
-interface CategoryDto { id?: string; name?: string; slug?: string; parentId?: string; imageUrl?: string; displayOrder?: number; active?: boolean }
+interface CategoryDto { id?: string; name?: string; slug?: string; parentId?: string; imageUrl?: string; displayOrder?: number; active?: boolean; featured?: boolean }
 interface UserDto { id?: string; email?: string; firstName?: string; lastName?: string; phone?: string; role?: User['role']; enabled?: boolean; createdAt?: string }
 interface AddressDto extends Omit<Address, 'id'> { id?: string }
 interface CartItemDto { productId?: string; productName?: string; unitPrice?: MoneyDto; quantity?: number; subtotal?: MoneyDto }
 interface CartDto { id?: string; items?: CartItemDto[]; totalAmount?: MoneyDto; itemCount?: number }
 interface PageDto<T> { content?: T[]; page?: number; size?: number; totalElements?: number; totalPages?: number }
+interface DiscountDto { discount?: { type?: string; value?: number; maxDiscountAmount?: number } }
+type CouponDto = Omit<Coupon, 'discountType' | 'discountValue' | 'maxDiscountAmount'> & DiscountDto;
+type CustomerCouponDto = Omit<CustomerCoupon, 'discountType' | 'discountValue' | 'maxDiscountAmount'> & DiscountDto;
+
+/** Backend'deki PageResponse.MAX_SIZE ile aynıdır. */
+const MAX_IDS_PER_REQUEST = 100;
 
 const money = (dto?: MoneyDto): Money => ({ amount: Number(dto?.amount ?? 0), currency: dto?.currency ?? 'TRY' });
 
 function mapProduct(dto: ProductDto): Product {
   const images = (dto.images ?? []).map((image, index) => ({
-    id: image.id ?? `${dto.id}-image-${index}`, url: image.url ?? '/images/gorsel_2.png', altText: image.altText ?? dto.name ?? '',
+    id: image.id ?? `${dto.id}-image-${index}`, url: image.url ?? fallbackProductImage, altText: image.altText ?? dto.name ?? '',
     displayOrder: image.displayOrder ?? index, isPrimary: image.isPrimary ?? index === 0,
   }));
   const listPrice = money(dto.price);
   const effectivePrice = money(dto.effectivePrice ?? dto.price);
   return {
     id: dto.id ?? '', slug: dto.slug ?? dto.id ?? '', name: dto.name ?? '', description: dto.description ?? '', sku: dto.sku ?? '',
-    category: dto.categoryId ?? '', categoryId: dto.categoryId ?? '', price: effectivePrice.amount,
-    originalPrice: effectivePrice.amount < listPrice.amount ? listPrice.amount : undefined, currency: effectivePrice.currency,
-    imageUrl: images.find((image) => image.isPrimary)?.url ?? images[0]?.url ?? '/images/gorsel_2.png', images,
+    categoryId: dto.categoryId ?? '', price: effectivePrice.amount,
+    originalPrice: effectivePrice.amount < listPrice.amount ? listPrice.amount : undefined, discountPercentage: dto.discountPercentage ? Number(dto.discountPercentage) : undefined, currency: effectivePrice.currency,
+    imageUrl: images.find((image) => image.isPrimary)?.url ?? images[0]?.url ?? fallbackProductImage, images,
     featured: dto.featured ?? false, active: dto.active ?? true, stockStatus: dto.stockStatus ?? 'OUT_OF_STOCK', stockQuantity: dto.stockQuantity ?? 0,
   };
 }
 
 function mapCategory(dto: CategoryDto): Category {
-  return { id: dto.id ?? '', label: dto.name ?? '', slug: dto.slug ?? dto.id ?? '', parentId: dto.parentId, imageUrl: dto.imageUrl, active: dto.active ?? true, displayOrder: dto.displayOrder ?? 0 };
+  return { id: dto.id ?? '', label: dto.name ?? '', slug: dto.slug ?? dto.id ?? '', parentId: dto.parentId, imageUrl: dto.imageUrl, active: dto.active ?? true, displayOrder: dto.displayOrder ?? 0, featured: dto.featured ?? false };
 }
 
 function mapUser(dto: UserDto): User {
   return { id: dto.id ?? '', email: dto.email ?? '', firstName: dto.firstName ?? '', lastName: dto.lastName ?? '', phone: dto.phone ?? '', role: dto.role ?? 'CUSTOMER', enabled: dto.enabled ?? true, createdAt: dto.createdAt };
+}
+
+function mapDiscount({ discount }: CouponDto | CustomerCouponDto) {
+  return { discountType: discount?.type ?? '', discountValue: Number(discount?.value ?? 0), maxDiscountAmount: discount?.maxDiscountAmount ?? undefined };
+}
+
+function mapCoupon(dto: CouponDto): Coupon {
+  return { ...dto, ...mapDiscount(dto), conditions: dto.conditions ?? [] };
+}
+
+/** Kategorinin alanları JSON, görseli dosya olarak aynı istekte gider. */
+function categoryRequest({ image, ...data }: CategoryInput): FormData {
+  const body = new FormData();
+  body.append('data', new Blob([JSON.stringify(data)], { type: 'application/json' }));
+  if (image) body.append('image', image);
+  return body;
+}
+
+function couponRequest(input: CouponInput) {
+  const { discountType, discountValue, maxDiscountAmount, maxUsage, maxUsagePerUser, ...rest } = input;
+  return {
+    ...rest,
+    maxUsage: maxUsage ?? 0,
+    maxUsagePerUser: maxUsagePerUser ?? 1,
+    discount: {
+      type: discountType,
+      value: discountValue,
+      ...(discountType === 'PERCENTAGE' && maxDiscountAmount !== undefined ? { maxDiscountAmount } : {}),
+    },
+  };
 }
 
 function mapAddress(dto: AddressDto): Address { return { ...dto, id: dto.id ?? '' }; }
@@ -52,11 +90,15 @@ function mapOrder(dto: Record<string, unknown>): Order {
     items: ((dto.items ?? []) as Array<Record<string, unknown>>).map((item) => ({ productId: String(item.productId ?? ''), productName: String(item.productName ?? ''), unitPrice: money(item.unitPrice as MoneyDto), quantity: Number(item.quantity ?? 0), subtotal: money(item.subtotal as MoneyDto) })),
     status: String(dto.status ?? ''), shippingAddress: mapAddressValue(dto.shippingAddress), billingAddress: mapAddressValue(dto.billingAddress),
     subtotal: money(dto.subtotal as MoneyDto), discountAmount: money(dto.discountAmount as MoneyDto), shippingCost: money(dto.shippingCost as MoneyDto), totalAmount: money(dto.totalAmount as MoneyDto),
-    couponCode: dto.couponCode ? String(dto.couponCode) : undefined, paymentStatus: String(dto.paymentStatus ?? ''), cargoTrackingLink: dto.cargoTrackingLink ? String(dto.cargoTrackingLink) : undefined,
+    couponCode: dto.couponCode ? String(dto.couponCode) : undefined, cargoTrackingLink: dto.cargoTrackingLink ? String(dto.cargoTrackingLink) : undefined,
     cargoCompany: dto.cargoCompany ? String(dto.cargoCompany) : undefined, giftWrapping: Boolean(dto.giftWrapping), giftNote: dto.giftNote ? String(dto.giftNote) : undefined, notes: dto.notes ? String(dto.notes) : undefined,
-    statusHistory: ((dto.statusHistory ?? []) as Array<Record<string, unknown>>).map((item) => ({ fromStatus: item.fromStatus ? String(item.fromStatus) : undefined, toStatus: String(item.toStatus ?? ''), changedAt: String(item.changedAt ?? ''), changedBy: item.changedBy ? String(item.changedBy) : undefined, note: item.note ? String(item.note) : undefined })),
+    statusHistory: ((dto.statusHistory ?? []) as Array<Record<string, unknown>>).map((item) => ({ fromStatus: item.fromStatus ? String(item.fromStatus) : undefined, toStatus: String(item.toStatus ?? ''), changedAt: String(item.changedAt ?? ''), note: item.note ? String(item.note) : undefined })),
     createdAt: String(dto.createdAt ?? ''), updatedAt: String(dto.updatedAt ?? ''),
   };
+}
+
+function mapAdminOrder(dto: Record<string, unknown>): AdminOrder {
+  return { ...mapOrder(dto), guest: (dto.guest ?? undefined) as AdminOrder['guest'], nextStatuses: (dto.nextStatuses ?? []) as string[], latestEmail: (dto.latestEmail ?? undefined) as AdminOrder['latestEmail'] };
 }
 
 function queryString(params: object): string {
@@ -72,20 +114,27 @@ export function createHttpServices(environment: RuntimeEnvironment): MiranneServ
   const oauth = environment.config.oauth[environment.shell];
   const json = (value: unknown) => JSON.stringify(value);
 
-  const getProducts: MiranneServices['catalog']['getProducts'] = async (query = {}) => {
-    const result = mapPage(await client.request<PageDto<ProductDto>>(`/api/v1/products${queryString(query)}`, { authenticated: false }), mapProduct);
-    result.content.forEach((product) => productCache.set(product.id, product));
-    return result;
+  const remember = (products: Product[]) => { products.forEach((product) => productCache.set(product.id, product)); return products; };
+
+  const getProductsByIds = async (ids: string[]): Promise<Product[]> => {
+    const groups = Array.from({ length: Math.ceil(ids.length / MAX_IDS_PER_REQUEST) }, (_, index) => ids.slice(index * MAX_IDS_PER_REQUEST, (index + 1) * MAX_IDS_PER_REQUEST));
+    const loaded = await Promise.all(groups.map((group) => client.request<ProductDto[]>(`/api/v1/products/by-ids${queryString({ ids: group.join(',') })}`, { authenticated: false })));
+    return remember(loaded.flat().map(mapProduct));
   };
 
-  const mapCart = (dto: CartDto): Cart => ({
-    id: dto.id,
-    items: (dto.items ?? []).map((item) => ({
-      product: productCache.get(item.productId ?? '') ?? mapProduct({ id: item.productId, slug: item.productId, name: item.productName, price: item.unitPrice, effectivePrice: item.unitPrice, stockStatus: 'IN_STOCK', stockQuantity: 1 }),
-      quantity: item.quantity ?? 0,
-    })),
-    totalAmount: money(dto.totalAmount), itemCount: dto.itemCount ?? 0,
-  });
+  /** Sepet yanıtında görsel ve stok yoktur; daha önce yüklenmemiş ürünlerin bilgisi ayrıca istenir. */
+  const mapCart = async (dto: CartDto): Promise<Cart> => {
+    const items = dto.items ?? [];
+    await getProductsByIds(items.flatMap(({ productId }) => (productId && !productCache.has(productId) ? [productId] : [])));
+    return {
+      id: dto.id,
+      items: items.map((item) => ({
+        product: productCache.get(item.productId ?? '') ?? mapProduct({ id: item.productId, slug: item.productId, name: item.productName, price: item.unitPrice, effectivePrice: item.unitPrice, stockStatus: 'IN_STOCK', stockQuantity: 1 }),
+        quantity: item.quantity ?? 0,
+      })),
+      totalAmount: money(dto.totalAmount), itemCount: dto.itemCount ?? 0,
+    };
+  };
 
   const services: MiranneServices = {
     environment,
@@ -123,11 +172,19 @@ export function createHttpServices(environment: RuntimeEnvironment): MiranneServ
       changePassword: async (currentPassword, newPassword) => { await client.request('/api/v1/users/me/password', { method: 'PUT', body: json({ currentPassword, newPassword }) }); },
     },
     catalog: {
-      getProducts,
-      async getProduct(slug) { const product = mapProduct(await client.request<ProductDto>(`/api/v1/products/${encodeURIComponent(slug)}`, { authenticated: false })); productCache.set(product.id, product); return product; },
-      async getCategories() { return (await client.request<CategoryDto[]>('/api/v1/categories', { authenticated: false })).map(mapCategory); },
-      async getCategory(id) { return mapCategory(await client.request<CategoryDto>(`/api/v1/categories/${id}`, { authenticated: false })); },
-      async getSubcategories(id) { return (await client.request<CategoryDto[]>(`/api/v1/categories/${id}/subcategories`, { authenticated: false })).map(mapCategory); },
+      getProducts: async (query = {}) => {
+        const result = mapPage(await client.request<PageDto<ProductDto>>(`/api/v1/products${queryString(query)}`, { authenticated: false }), mapProduct);
+        remember(result.content);
+        return result;
+      },
+      getProduct: async (slug) => {
+        const product = mapProduct(await client.request<ProductDto>(`/api/v1/products/${encodeURIComponent(slug)}`, { authenticated: false }));
+        remember([product]);
+        return product;
+      },
+      getProductsByIds,
+      getSimilarProducts: async (id) => remember((await client.request<ProductDto[]>(`/api/v1/products/${encodeURIComponent(id)}/similar`, { authenticated: false })).map(mapProduct)),
+      getCategories: async () => (await client.request<CategoryDto[]>('/api/v1/categories/all', { authenticated: false })).map(mapCategory),
     },
     cart: {
       get: async () => mapCart(await client.request<CartDto>('/api/v1/cart')),
@@ -147,47 +204,72 @@ export function createHttpServices(environment: RuntimeEnvironment): MiranneServ
       list: async (page = 0, size = 20) => mapPage(await client.request<PageDto<ProductDto>>(`/api/v1/favorites${queryString({ page, size })}`), mapProduct),
       add: async (productId) => { await client.request(`/api/v1/favorites/${productId}`, { method: 'POST' }); },
       remove: async (productId) => { await client.request(`/api/v1/favorites/${productId}`, { method: 'DELETE' }); },
-      check: async (productId) => client.request<boolean>(`/api/v1/favorites/${productId}/check`),
+      productIds: async () => client.request<string[]>('/api/v1/favorites/product-ids'),
     },
     orders: {
       list: async (page = 0, size = 20) => mapPage(await client.request<PageDto<Record<string, unknown>>>(`/api/v1/orders${queryString({ page, size })}`), mapOrder),
       create: async (input) => mapOrder(await client.request<Record<string, unknown>>('/api/v1/orders', { method: 'POST', body: json(input) })),
-      createGuest: async (input) => mapOrder(await client.request<Record<string, unknown>>('/api/v1/orders/guest', { method: 'POST', authenticated: false, body: json(input) })),
-      track: async (orderNumber) => mapOrder(await client.request<Record<string, unknown>>(`/api/v1/orders/track/${encodeURIComponent(orderNumber)}`, { authenticated: false })),
+      createGuest: async (input) => {
+        const result = await client.request<{ order: Record<string, unknown>; checkoutToken: string; checkoutTokenExpiresAt: string }>('/api/v1/orders/guest', { method: 'POST', authenticated: false, body: json(input) });
+        return { ...result, order: mapOrder(result.order) };
+      },
+      track: async (orderNumber, proof = {}) => mapOrder(await client.request<Record<string, unknown>>(`/api/v1/orders/track/${encodeURIComponent(orderNumber)}`, { authenticated: false, headers: { ...(proof.checkoutToken ? { 'X-Checkout-Token': proof.checkoutToken } : {}), ...(proof.email ? { 'X-Guest-Email': proof.email } : {}) } })),
+      getBankTransfer: async () => client.request<BankTransferDetails>('/api/v1/orders/bank-transfer', { authenticated: false }),
     },
-    coupons: { validate: async (code, orderTotal, productCount, categoryIds) => client.request('/api/v1/coupons/validate', { method: 'POST', body: json({ code, orderTotal, productCount, categoryIds }) }) },
-    payments: {
-      initialize: async (input) => client.request<string>('/api/v1/payments/initialize', { method: 'POST', headers: input.checkoutToken ? { 'X-Checkout-Token': input.checkoutToken } : undefined, body: json(input) }),
-      getByOrderId: async (orderId) => client.request<Payment>(`/api/v1/payments/orders/${orderId}`),
+    // TODO: Örnek veri. Backend hazır olunca GET /api/v1/store/info ve GET /api/v1/store/legal/{slug} çağrılacak.
+    store: {
+      getInfo: async () => mockStoreInfo,
+      getLegalDocument: async (slug) => {
+        const document = mockLegalDocuments.find((item) => item.slug === slug);
+        if (!document) throw new ApiError('Aradığınız metin bulunamadı.', 404);
+        return document;
+      },
+    },
+    coupons: {
+      list: async () => (await client.request<CustomerCouponDto[]>('/api/v1/coupons')).map((dto) => ({ ...dto, ...mapDiscount(dto) })),
+      validate: async (code, orderTotal, productCount, categoryIds) => client.request('/api/v1/coupons/validate', { method: 'POST', body: json({ code, orderTotal, productCount, categoryIds }) }),
     },
     admin: {
       getDashboard: async () => client.request<DashboardStats>('/api/v1/admin/dashboard/stats'),
       searchUsers: async (query = {}) => mapPage(await client.request<PageDto<UserDto>>(`/api/v1/admin/users${queryString(query)}`), mapUser),
       getUser: async (id) => mapUser(await client.request<UserDto>(`/api/v1/admin/users/${id}`)),
-      searchProducts: getProducts,
+      searchProducts: async (query = {}) => mapPage(await client.request<PageDto<ProductDto>>(`/api/v1/admin/products${queryString(query)}`), mapProduct),
       getProduct: async (id) => mapProduct(await client.request<ProductDto>(`/api/v1/admin/products/${id}`)),
-      createProduct: async (input) => mapProduct(await client.request<ProductDto>('/api/v1/admin/products', { method: 'POST', body: json(input) })),
+      createProduct: async (input) => {
+        if (!input.image) throw new Error('Ürün görseli zorunludur.');
+        const { image, ...data } = input;
+        const body = new FormData();
+        body.append('data', new Blob([json(data)], { type: 'application/json' }));
+        body.append('image', image);
+        return mapProduct(await client.request<ProductDto>('/api/v1/admin/products', { method: 'POST', body }));
+      },
       updateProduct: async (id, input) => mapProduct(await client.request<ProductDto>(`/api/v1/admin/products/${id}`, { method: 'PUT', body: json(input) })),
       deleteProduct: async (id) => { await client.request(`/api/v1/admin/products/${id}`, { method: 'DELETE' }); },
-      updateStock: async (id, quantity, status) => mapProduct(await client.request<ProductDto>(`/api/v1/admin/products/${id}/stock`, { method: 'PATCH', body: json({ quantity, status }) })),
-      uploadProductImage: async (id, file, altText) => { const body = new FormData(); body.append('file', file); return mapProduct(await client.request<ProductDto>(`/api/v1/admin/products/${id}/images${queryString({ altText })}`, { method: 'POST', body })); },
+      setProductFeatured: async (id, featured) => { await client.request(`/api/v1/admin/products/${id}/featured`, { method: 'PATCH', body: json({ featured }) }); },
+      updateStock: async (id, quantity, status) => { await client.request(`/api/v1/admin/products/${id}/stock`, { method: 'PATCH', body: json({ quantity, status }) }); return services.admin.getProduct(id); },
+      uploadProductImage: async (id, file, altText) => { const body = new FormData(); body.append('file', file); await client.request(`/api/v1/admin/products/${id}/images${queryString({ altText })}`, { method: 'POST', body }); return services.admin.getProduct(id); },
       deleteProductImage: async (id, imageId) => { await client.request(`/api/v1/admin/products/${id}/images/${imageId}`, { method: 'DELETE' }); },
-      setPrimaryImage: async (id, imageId) => mapProduct(await client.request<ProductDto>(`/api/v1/admin/products/${id}/images/${imageId}/primary`, { method: 'PATCH' })),
-      reorderImages: async (id, imageIds) => mapProduct(await client.request<ProductDto>(`/api/v1/admin/products/${id}/images/reorder`, { method: 'PUT', body: json({ imageIds }) })),
-      getCategories: async () => services.catalog.getCategories(),
-      getCategory: async (id) => client.request(`/api/v1/admin/categories/${id}`),
-      createCategory: async (input: CategoryInput) => client.request('/api/v1/admin/categories', { method: 'POST', body: json(input) }),
-      updateCategory: async (id, input: CategoryInput) => client.request(`/api/v1/admin/categories/${id}`, { method: 'PUT', body: json(input) }),
+      setPrimaryImage: async (id, imageId) => { await client.request(`/api/v1/admin/products/${id}/images/${imageId}/primary`, { method: 'PATCH' }); return services.admin.getProduct(id); },
+      reorderImages: async (id, imageIds) => { await client.request(`/api/v1/admin/products/${id}/images/reorder`, { method: 'PUT', body: json({ imageIds }) }); return services.admin.getProduct(id); },
+      getCategories: async () => {
+        const categories = (await client.request<CategoryDto[]>('/api/v1/admin/categories')).map(mapCategory);
+        return categories.filter((item) => !item.parentId).flatMap((root) => [root, ...categories.filter((item) => item.parentId === root.id)]);
+      },
+      setCategoryFeatured: async (id, featured) => { await client.request(`/api/v1/admin/categories/${id}/featured`, { method: 'PATCH', body: json({ featured }) }); },
+      createCategory: async (input: CategoryInput) => client.request('/api/v1/admin/categories', { method: 'POST', body: categoryRequest(input) }),
+      updateCategory: async (id, input: CategoryInput) => client.request(`/api/v1/admin/categories/${id}`, { method: 'PUT', body: categoryRequest(input) }),
       deleteCategory: async (id) => { await client.request(`/api/v1/admin/categories/${id}`, { method: 'DELETE' }); },
-      searchOrders: async (query = {}) => mapPage(await client.request<PageDto<Record<string, unknown>>>(`/api/v1/admin/orders${queryString(query)}`), mapOrder),
-      getOrder: async (id) => mapOrder(await client.request<Record<string, unknown>>(`/api/v1/admin/orders/${id}`)),
-      updateOrderStatus: async (id, status, note) => mapOrder(await client.request<Record<string, unknown>>(`/api/v1/admin/orders/${id}/status`, { method: 'PATCH', body: json({ status, note }) })),
-      setCargo: async (id, cargoCompany, trackingLink) => mapOrder(await client.request<Record<string, unknown>>(`/api/v1/admin/orders/${id}/cargo`, { method: 'PATCH', body: json({ cargoCompany, trackingLink }) })),
-      searchCoupons: async (query = {}) => mapPage(await client.request<PageDto<Coupon>>(`/api/v1/admin/coupons${queryString(query)}`), (item) => item),
-      createCoupon: async (input: CouponInput) => client.request<Coupon>('/api/v1/admin/coupons', { method: 'POST', body: json(input) }),
-      updateCoupon: async (id, input: CouponInput) => client.request<Coupon>(`/api/v1/admin/coupons/${id}`, { method: 'PUT', body: json(input) }),
-      deactivateCoupon: async (id) => { await client.request(`/api/v1/admin/coupons/${id}`, { method: 'DELETE' }); },
-      getCouponAssignments: async (id) => client.request<unknown[]>(`/api/v1/admin/coupons/${id}/assignments`),
+      searchOrders: async (query = {}) => mapPage(await client.request<PageDto<Record<string, unknown>>>(`/api/v1/admin/orders${queryString(query)}`), mapAdminOrder),
+      getOrder: async (id) => mapAdminOrder(await client.request<Record<string, unknown>>(`/api/v1/admin/orders/${id}`)),
+      updateOrderStatus: async (id, status, note) => { await client.request(`/api/v1/admin/orders/${id}/status`, { method: 'PATCH', body: json({ status, note }) }); return services.admin.getOrder(id); },
+      setCargo: async (id, cargoCompany, trackingLink) => { await client.request(`/api/v1/admin/orders/${id}/cargo`, { method: 'PATCH', body: json({ cargoCompany, trackingLink }) }); return services.admin.getOrder(id); },
+      retryOrderEmail: async (id) => { await client.request(`/api/v1/admin/orders/${id}/email/retry`, { method: 'POST' }); return services.admin.getOrder(id); },
+      confirmOrderEmail: async (id, note) => { await client.request(`/api/v1/admin/orders/${id}/email/confirmation`, { method: 'POST', body: json({ note }) }); return services.admin.getOrder(id); },
+      searchCoupons: async (query = {}) => mapPage(await client.request<PageDto<CouponDto>>(`/api/v1/admin/coupons${queryString(query)}`), mapCoupon),
+      getCoupon: async (id) => mapCoupon(await client.request<CouponDto>(`/api/v1/admin/coupons/${id}`)),
+      createCoupon: async (input: CouponInput) => mapCoupon(await client.request<CouponDto>('/api/v1/admin/coupons', { method: 'POST', body: json(couponRequest(input)) })),
+      updateCoupon: async (id, input: CouponInput) => mapCoupon(await client.request<CouponDto>(`/api/v1/admin/coupons/${id}`, { method: 'PUT', body: json(couponRequest(input)) })),
+      getCouponAssignments: async (id) => client.request<CouponAssignment[]>(`/api/v1/admin/coupons/${id}/assignments`),
       assignCoupon: async (id, userIds) => { await client.request(`/api/v1/admin/coupons/${id}/assignments`, { method: 'POST', body: json({ userIds }) }); },
       revokeCoupon: async (id, userId) => { await client.request(`/api/v1/admin/coupons/${id}/assignments/${userId}`, { method: 'DELETE' }); },
     },

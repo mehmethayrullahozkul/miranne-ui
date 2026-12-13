@@ -1,21 +1,21 @@
 {
   "brandName": "Miranne",
   "hosts": {
-    "storefront": ["miranne.com", "www.miranne.com", "localhost:3000", "127.0.0.1:3000", "localhost:4173", "127.0.0.1:4173"],
-    "admin": ["admin.miranne.com", "localhost:3001", "127.0.0.1:3001"]
+    "storefront": ["miranne.shop", "www.miranne.shop", "localhost:3001", "127.0.0.1:3001", "localhost:4173", "127.0.0.1:4173"],
+    "admin": ["admin.miranne.shop", "localhost:3000", "127.0.0.1:3000"]
   },
   "api": {
-    "baseUrl": "http://localhost:8080",
+    "baseUrl": "",
     "timeoutMs": 15000
   },
   "oauth": {
     "storefront": {
-      "clientId": "almira-storefront",
+      "clientId": "miranne-storefront",
       "scopes": ["openid", "profile"],
       "callbackPath": "/callback"
     },
     "admin": {
-      "clientId": "almira-admin",
+      "clientId": "miranne-admin",
       "scopes": ["openid", "profile", "admin"],
       "callbackPath": "/callback"
     }

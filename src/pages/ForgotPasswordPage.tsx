@@ -14,9 +14,10 @@ export function ForgotPasswordPage() {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!isValidEmail(email)) { setError(copy.invalidEmail); return; }
-    setSubmitting(true);
-    await requestReset(email);
-    setSubmitting(false);
+    setError(''); setSubmitting(true);
+    try { await requestReset(email); }
+    catch (caught) { setError(caught instanceof Error ? caught.message : 'İstek gönderilemedi.'); }
+    finally { setSubmitting(false); }
   };
-  return <main className="auth-page focused-auth"><section className="auth-card"><h1>{copy.forgotTitle}</h1><p>{copy.forgotSubtitle}</p><form onSubmit={submit} noValidate><FormField id="forgot-email" type="email" label={copy.email} value={email} error={error} onChange={(event) => setEmail(event.target.value)} /><PrimaryButton disabled={submitting}>{copy.resetAction}</PrimaryButton></form></section></main>;
+  return <main className="auth-page"><section className="auth-card"><h1>{copy.forgotTitle}</h1><p>{copy.forgotSubtitle}</p><form onSubmit={submit} noValidate><FormField id="forgot-email" type="email" autoComplete="email" label={copy.email} value={email} error={error} onChange={(event) => setEmail(event.target.value)} /><PrimaryButton disabled={submitting}>{copy.resetAction}</PrimaryButton></form></section></main>;
 }

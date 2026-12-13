@@ -1,27 +1,17 @@
 import { ROUTES } from '../constants/app';
 import { useApp } from '../hooks/useApp';
-import type { ProductCategory } from '../models';
 
-export function CategoryTabs({ navigateOnSelect = false }: { navigateOnSelect?: boolean }) {
-  const { data, selectedCategory, setSelectedCategory, navigate } = useApp();
+export function CategoryTabs() {
+  const { data, route, selectedCategory, navigate } = useApp();
   if (!data) return null;
-
-  const select = (category: ProductCategory) => {
-    setSelectedCategory(category);
-    if (navigateOnSelect) navigate(`${ROUTES.PRODUCTS}?category=${category}`);
-  };
+  const onProducts = route.split('?')[0] === ROUTES.PRODUCTS;
 
   return (
-    <div className="category-tabs" role="tablist">
-      {data.categories.map((category) => (
-        <button
-          role="tab"
-          aria-selected={selectedCategory === category.id}
-          className={selectedCategory === category.id ? 'category-tab active' : 'category-tab'}
-          key={category.id}
-          onClick={() => select(category.id)}
-        >{category.label}</button>
-      ))}
-    </div>
+    <nav className="category-tabs" aria-label={data.content.header.categories}>
+      {data.categories.map((category) => {
+        const active = onProducts && selectedCategory === category.id;
+        return <button className={active ? 'category-tab active' : 'category-tab'} aria-current={active ? 'page' : undefined} key={category.id} onClick={() => navigate(`${ROUTES.PRODUCTS}?category=${encodeURIComponent(category.id)}`)}>{category.label}</button>;
+      })}
+    </nav>
   );
 }

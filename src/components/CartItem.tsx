@@ -1,29 +1,31 @@
+import { PRODUCT_DETAIL_PREFIX } from '../constants/app';
+import { useToast } from '../context/ToastContext';
 import { useApp } from '../hooks/useApp';
 import type { CartItem as CartItemModel } from '../models';
 import { formatCurrency } from '../utils/formatters';
-import { Icon } from './Icon';
+import { QuantityControl } from './QuantityControl';
 
 export function CartItem({ item }: { item: CartItemModel }) {
   const { data, updateCartQuantity } = useApp();
+  const showToast = useToast();
   if (!data) return null;
   const { cart } = data.content;
+  const change = async (quantity: number) => {
+    try { await updateCartQuantity(item.product.id, quantity); }
+    catch (caught) { showToast(caught instanceof Error ? caught.message : cart.updateError, { tone: 'error' }); }
+  };
 
   return (
     <article className="cart-item">
-      <img src={item.product.imageUrl} alt={item.product.name} />
-      <div className="cart-item-copy">
-        <strong>{item.product.name}</strong>
-        <span>{item.product.sku}</span>
-        <div className="quantity-control">
-          <span>{cart.quantity}</span>
-          <button aria-label={cart.decrease} onClick={() => void updateCartQuantity(item.product.id, item.quantity - 1)}><Icon name="minus" size={14} /></button>
-          <b>{item.quantity}</b>
-          <button aria-label={cart.increase} onClick={() => void updateCartQuantity(item.product.id, item.quantity + 1)}><Icon name="plus" size={14} /></button>
+      <img src={item.product.imageUrl} alt="" />
+      <div className="cart-item-copy"><a href={`#${PRODUCT_DETAIL_PREFIX}${item.product.slug}`}>{item.product.name}</a><span>{item.product.sku}</span></div>
+      <div className="cart-item-footer">
+        <QuantityControl removable value={item.quantity} max={item.product.stockQuantity} label={`${item.product.name}, ${cart.quantity}`}
+          decreaseLabel={item.quantity === 1 ? cart.remove : cart.decrease} increaseLabel={cart.increase} onChange={(quantity) => void change(quantity)} />
+        <div className="cart-item-price">
+          <strong>{formatCurrency(item.product.price * item.quantity)}</strong>
+          {item.product.originalPrice && <del>{formatCurrency(item.product.originalPrice * item.quantity)}</del>}
         </div>
-      </div>
-      <div className="cart-item-price">
-        {item.product.originalPrice && <del>{formatCurrency(item.product.originalPrice * item.quantity)}</del>}
-        <strong>{formatCurrency(item.product.price * item.quantity)}</strong>
       </div>
     </article>
   );

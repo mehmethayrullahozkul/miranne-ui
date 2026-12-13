@@ -1,8 +1,9 @@
+import { ROUTES } from '../constants/app';
 import { useApp } from '../hooks/useApp';
 import { Icon } from './Icon';
 
 export function SideMenu() {
-  const { data, drawerOpen, setDrawerOpen, navigate } = useApp();
+  const { data, drawerOpen, setDrawerOpen, navigate, user } = useApp();
   if (!data) return null;
 
   return (
@@ -14,8 +15,8 @@ export function SideMenu() {
           <button className="icon-button" aria-label={data.content.common.close} onClick={() => setDrawerOpen(false)}><Icon name="close" /></button>
         </div>
         <nav className="drawer-nav">
-          {data.menuItems.map((item, index) => (
-            <button className={index === 0 ? 'drawer-link drawer-link-strong' : 'drawer-link'} key={item.id} onClick={() => navigate(item.route)}>{item.label}</button>
+          {data.menuItems.filter((item) => !user || item.route !== ROUTES.LOGIN).map((item) => (
+            <button className="drawer-link" key={item.id} onClick={() => navigate(item.route)}>{item.label}</button>
           ))}
         </nav>
       </aside>

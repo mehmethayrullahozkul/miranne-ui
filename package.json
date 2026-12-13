@@ -4,18 +4,11 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "npm run dev:mock:storefront",
-    "dev:mock": "npm run dev:mock:storefront",
-    "dev:prod": "npm run dev:prod:storefront",
-    "dev:all": "node scripts/dev.mjs mock",
-    "dev:all:prod": "node scripts/dev.mjs prod",
-    "dev:mock:storefront": "vite --host 0.0.0.0 --port 3000 --strictPort --mode mock",
-    "dev:mock:admin": "vite --host 0.0.0.0 --port 3001 --strictPort --mode mock",
-    "dev:prod:storefront": "vite --host 0.0.0.0 --port 3000 --strictPort --mode prod",
-    "dev:prod:admin": "vite --host 0.0.0.0 --port 3001 --strictPort --mode prod",
-    "build": "npm run build:prod",
-    "build:prod": "tsc -b && vite build --mode prod",
-    "build:mock": "tsc -b && vite build --mode mock",
+    "dev": "npm run dev:storefront",
+    "dev:storefront": "vite --host 0.0.0.0 --port 3001 --strictPort",
+    "dev:admin": "vite --host 0.0.0.0 --port 3000 --strictPort",
+    "dev:all": "node scripts/dev.mjs",
+    "build": "tsc -b && vite build",
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {

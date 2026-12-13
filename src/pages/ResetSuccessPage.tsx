@@ -6,5 +6,6 @@ import { useApp } from '../hooks/useApp';
 export function ResetSuccessPage() {
   const { data, navigate } = useApp();
   if (!data) return null;
-  return <main className="success-page"><div className="success-message"><span><Icon name="check" /></span><p>{data.content.auth.successMessage}</p></div><PrimaryButton onClick={() => navigate(ROUTES.LOGIN)}>{data.content.auth.loginAction}</PrimaryButton></main>;
+  const { auth } = data.content;
+  return <main className="state-page"><span className="success-check"><Icon name="check" size={32} /></span><h1>{auth.successMessage}</h1><p>{auth.successHint}</p><PrimaryButton fullWidth={false} onClick={() => navigate(ROUTES.LOGIN)}>{auth.loginAction}</PrimaryButton></main>;
 }

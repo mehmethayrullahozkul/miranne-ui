@@ -19,10 +19,11 @@ export interface Product {
   id: string;
   slug: string;
   name: string;
-  category: ProductCategory;
+  /** Ürünün doğrudan bağlı olduğu (alt) kategori. */
   categoryId: string;
   price: number;
   originalPrice?: number;
+  discountPercentage?: number;
   currency: string;
   imageUrl: string;
   images: ProductImage[];
@@ -42,6 +43,8 @@ export interface Category {
   imageUrl?: string;
   active: boolean;
   displayOrder: number;
+  /** Ana sayfada, yuvarlak fotoğraflı bağlantılar arasında gösterilir. */
+  featured: boolean;
 }
 
 export interface User {
@@ -94,7 +97,6 @@ export interface StatusChange {
   fromStatus?: string;
   toStatus: string;
   changedAt: string;
-  changedBy?: string;
   note?: string;
 }
 
@@ -111,7 +113,6 @@ export interface Order {
   shippingCost: Money;
   totalAmount: Money;
   couponCode?: string;
-  paymentStatus: string;
   cargoTrackingLink?: string;
   cargoCompany?: string;
   giftWrapping: boolean;
@@ -120,6 +121,33 @@ export interface Order {
   statusHistory: StatusChange[];
   createdAt: string;
   updatedAt: string;
+}
+
+/** Siparişle ilgili son e-posta. Müşteriye ulaşmadan sipariş ilerletilemez. */
+export interface OrderEmail {
+  type: 'ORDER_RECEIVED' | 'ORDER_APPROVED' | 'ORDER_SHIPPED' | 'ORDER_CANCELLED' | 'REFUND_REQUESTED';
+  /** FAILED: otomatik denemeler bitti. CONFIRMED: müşteriye başka yolla ulaşıldı. */
+  status: 'PENDING' | 'SENT' | 'FAILED' | 'CONFIRMED';
+  attemptCount: number;
+  nextAttemptAt: string;
+  deliveredAt?: string;
+  confirmationNote?: string;
+}
+
+/** Yönetim panelinde görünen sipariş: müşteriye dönen alanlara ek olarak. */
+export interface AdminOrder extends Order {
+  /** Yalnızca misafir siparişinde doludur. */
+  guest?: { firstName: string; lastName: string; email: string; phone?: string };
+  /** Siparişin geçebileceği durumlar. */
+  nextStatuses: string[];
+  /** E-posta takibinden önceki siparişlerde boştur. */
+  latestEmail?: OrderEmail;
+}
+
+export interface CheckoutPreferences {
+  giftWrapping: boolean;
+  giftNote: string;
+  notes: string;
 }
 
 export interface GuestCheckoutDetails {
@@ -135,35 +163,31 @@ export interface GuestCheckoutDetails {
   postalCode: string;
 }
 
-export interface CheckoutPreferences {
-  giftWrapping: boolean;
-  giftNote: string;
-  notes: string;
+export interface BankTransferDetails {
+  bankName: string;
+  accountHolder: string;
+  iban: string;
 }
 
-export interface GuestCheckoutDraft {
-  details: GuestCheckoutDetails;
-  preferences: CheckoutPreferences;
-  updatedAt: string;
-}
-
-export interface CheckoutReceipt {
-  orderId: string;
-  orderNumber: string;
+/** Mağazanın herkese açık iletişim ve şirket bilgileri. */
+export interface StoreInfo {
   email: string;
-  isGuest: boolean;
-  totalAmount: Money;
-  completedAt: string;
+  phone: string;
+  workingHours: string;
+  legalName: string;
+  address: string;
+  taxOffice: string;
+  taxNumber: string;
 }
 
-export interface Payment {
-  id: string;
-  orderId: string;
-  amount: Money;
-  status: string;
-  paymentMethod: string;
-  paidAt?: string;
-  createdAt: string;
+export interface LegalDocument {
+  slug: string;
+  title: string;
+  /** ISO tarih: `2026-12-12`. */
+  updatedAt: string;
+  /** Doğruysa sayfada "taslak" uyarısı görünür. */
+  draft: boolean;
+  sections: Array<{ heading: string; paragraphs: string[] }>;
 }
 
 export interface PageResult<T> {
@@ -174,18 +198,38 @@ export interface PageResult<T> {
   totalPages: number;
 }
 
+/** Koşula özgü alanlar `type` değerine göre değişir. */
+export type CouponCondition = { type: string } & Record<string, unknown>;
+
+export interface CouponAssignment {
+  userId: string;
+  assignedAt: string;
+}
+
 export interface Coupon {
   id: string;
   code: string;
   description?: string;
   discountType: string;
   discountValue: number;
+  maxDiscountAmount?: number;
+  conditions: CouponCondition[];
   active: boolean;
   validFrom?: string;
   validUntil?: string;
   currentUsageCount: number;
-  maxTotalUsage?: number;
+  /** 0 ise sınırsız. */
+  maxTotalUsage: number;
+  maxUsagePerUser: number;
   assignmentType: string;
+  /** false ise kupon hiçbir müşteri listesinde görünmez, kodu bilen kullanabilir. */
+  visibleToCustomers: boolean;
+}
+
+/** Müşterinin kullanabileceği kupon. */
+export interface CustomerCoupon extends Pick<Coupon, 'code' | 'discountType' | 'discountValue' | 'maxDiscountAmount' | 'conditions'> {
+  usageLimitPerUser: number;
+  validUntil: string;
 }
 
 export interface DashboardStats {
@@ -197,15 +241,7 @@ export interface DashboardStats {
   lowStockAlerts: Array<{ productId: string; productName: string; quantity: number }>;
 }
 
-export interface HeroSlide {
-  id: string;
-  imageUrl: string;
-  eyebrow: string;
-  title: string;
-  description: string;
-}
-
-export type IconName = 'menu' | 'search' | 'user' | 'bag' | 'sort' | 'filter' | 'close' | 'back' | 'minus' | 'plus' | 'check' | 'chevron';
+export type IconName = 'menu' | 'search' | 'user' | 'bag' | 'sort' | 'filter' | 'close' | 'back' | 'minus' | 'plus' | 'check' | 'chevron' | 'heart';
 
 export interface MenuItem {
   id: string;
@@ -222,14 +258,20 @@ export interface AppContent {
   auth: Record<string, string>;
   cart: Record<string, string>;
   checkout: Record<string, string>;
+  coupon: Record<string, string>;
+  totals: Record<string, string>;
   profile: Record<string, string>;
   common: Record<string, string>;
+  footer: Record<string, string>;
+  contact: Record<string, string>;
+  legal: Record<string, string>;
 }
 
 export interface AppBootstrap {
-  products: Product[];
+  /** Ana kategoriler; ilk sırada "Tüm ürünler". */
   categories: Category[];
-  slides: HeroSlide[];
+  /** Ürünü olan alt kategoriler. */
+  subcategories: Category[];
   menuItems: MenuItem[];
   content: AppContent;
 }
