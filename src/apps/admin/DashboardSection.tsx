@@ -54,10 +54,10 @@ export function DashboardSection() {
                     </dl>
                     <p className="admin-note">Ödemesi onaylanan siparişler, verildikleri güne göre. İptal ve tamamlanan iadeler düşülür.</p>
                   </Panel>
-                  <Panel title="Stoğu azalan ürünler">
+                  <Panel title="Stoğu azalan ölçüler">
                     {stats.lowStockAlerts.length
-                      ? <ul className="admin-lines">{stats.lowStockAlerts.map((item) => <li key={item.productId}><a href={adminHref('products', item.productId)}>{item.productName}</a><b>{item.quantity ? `${item.quantity} adet` : 'Tükendi'}</b></li>)}</ul>
-                      : <p className="admin-note">Satıştaki bütün ürünlerin stoğu yeterli.</p>}
+                      ? <ul className="admin-lines">{stats.lowStockAlerts.map((item) => <li key={`${item.productId}/${item.sizeName}`}><span><a href={adminHref('products', item.productId)}>{item.productName}</a><small>{item.sizeName}</small></span><b>{item.quantity ? `${item.quantity} adet` : 'Tükendi'}</b></li>)}</ul>
+                      : <p className="admin-note">Satıştaki ürünlerin bütün ölçülerinde stok yeterli.</p>}
                   </Panel>
                 </div>
               </div>

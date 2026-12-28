@@ -11,6 +11,7 @@ export class ApiError extends Error {
 
 export class HttpClient {
   private refreshPromise: Promise<boolean> | null = null;
+  private sessionExpiredListener?: () => void;
 
   constructor(private readonly environment: RuntimeEnvironment) {}
 
@@ -20,13 +21,16 @@ export class HttpClient {
     const headers = new Headers(options.headers);
     const token = authSession.getTokens()?.accessToken;
     if (!(options.body instanceof FormData) && options.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+    // Arayüz Türkçe; tarayıcı dili İngilizce olsa da backend hata mesajlarını Türkçe döndürsün.
+    headers.set('Accept-Language', 'tr');
     if (options.authenticated !== false) {
       if (token) headers.set('Authorization', `Bearer ${token}`);
     }
     try {
       const response = await fetch(`${this.environment.config.api.baseUrl}${path}`, { ...options, headers, signal: controller.signal });
-      if (response.status === 401 && options.authenticated !== false && options.retry !== false && token) {
-        if (await this.refresh(token)) return this.request<T>(path, { ...options, retry: false });
+      if (response.status === 401 && options.authenticated !== false) {
+        if (token && options.retry !== false && await this.refresh(token)) return this.request<T>(path, { ...options, retry: false });
+        this.sessionExpiredListener?.();
         throw new ApiError('Oturum süreniz doldu. Lütfen tekrar giriş yapın.', 401);
       }
       if (response.status === 204) return undefined as T;
@@ -38,6 +42,12 @@ export class HttpClient {
       if (error instanceof DOMException && error.name === 'AbortError') throw new ApiError('İstek zaman aşımına uğradı.', 408);
       throw new ApiError('Sunucuya ulaşılamadı.', 0);
     } finally { window.clearTimeout(timer); }
+  }
+
+  /** Oturum bittiğinde ve yenilenemediğinde çağrılır; dönen fonksiyon dinlemeyi bırakır. */
+  onSessionExpired(listener: () => void): () => void {
+    this.sessionExpiredListener = listener;
+    return () => { this.sessionExpiredListener = undefined; };
   }
 
   private async refresh(rejectedToken: string): Promise<boolean> {

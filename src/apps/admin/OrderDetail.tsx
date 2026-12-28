@@ -50,13 +50,13 @@ export function OrderDetail({ id }: { id: string }) {
 }
 
 function OrderLines({ order }: { order: AdminOrder }) {
-  const { items, subtotal, discountAmount, couponCode, totalAmount } = order;
+  const { items, subtotal, discountAmount, couponCode, shippingCost, totalAmount } = order;
   return (
     <>
       <ul className="admin-lines">
         {items.map((item) => (
-          <li key={item.productId}>
-            <span><a href={adminHref('products', item.productId)}>{item.productName}</a><small>{item.quantity} × {formatCurrency(item.unitPrice.amount)}</small></span>
+          <li key={`${item.productId}/${item.sizeOptionId}`}>
+            <span><a href={adminHref('products', item.productId)}>{item.productName}</a><small>Ölçü: {item.sizeName}, {item.quantity} × {formatCurrency(item.unitPrice.amount)}</small></span>
             <b>{formatCurrency(item.subtotal.amount)}</b>
           </li>
         ))}
@@ -65,7 +65,7 @@ function OrderLines({ order }: { order: AdminOrder }) {
         <div><dt>Ürünler</dt><dd>{formatCurrency(subtotal.amount)}</dd></div>
         <div><dt>Kullanılan kupon</dt><dd>{couponCode ? <a href={adminHref('coupons', undefined, { ara: couponCode })}>{couponCode}</a> : 'Yok'}</dd></div>
         {discountAmount.amount > 0 && <div><dt>Kupon indirimi</dt><dd>-{formatCurrency(discountAmount.amount)}</dd></div>}
-        <div><dt>Kargo</dt><dd>Ücretsiz</dd></div>
+        <div><dt>Kargo</dt><dd>{shippingCost.amount > 0 ? formatCurrency(shippingCost.amount) : 'Ücretsiz'}</dd></div>
         <div className="total"><dt>Toplam</dt><dd>{formatCurrency(totalAmount.amount)}</dd></div>
       </dl>
     </>

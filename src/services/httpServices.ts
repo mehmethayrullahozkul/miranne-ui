@@ -1,19 +1,22 @@
 import type { RuntimeEnvironment } from '../config/runtimeConfig';
 import fallbackProductImage from '../../images/gorsel_2.png';
-import type { Address, AdminOrder, BankTransferDetails, Cart, Category, Coupon, CouponAssignment, CustomerCoupon, DashboardStats, Money, Order, PageResult, Product, User } from '../models';
+import type { Address, AdminOrder, BankTransferDetails, Cart, Category, Coupon, CouponAssignment, CustomerCoupon, DashboardStats, Money, Order, PageResult, Product, ProductSize, ShippingSettings, SizeGroup, User } from '../models';
 import { authSession, createPkceChallenge, randomUrlSafe } from './authSession';
 import type { CategoryInput, CouponInput, MiranneServices, ProductInput } from './contracts';
 import { ApiError, HttpClient } from './httpClient';
+import { shrinkImage } from '../utils/imageUpload';
 import { mockLegalDocuments, mockStoreInfo } from '../content/storeInfo.mock';
 
 interface MoneyDto { amount?: number; currency?: string }
 interface ImageDto { id?: string; url?: string; altText?: string; displayOrder?: number; isPrimary?: boolean }
-interface ProductDto { id?: string; name?: string; slug?: string; description?: string; sku?: string; price?: MoneyDto; effectivePrice?: MoneyDto; discountPercentage?: number; stockStatus?: Product['stockStatus']; stockQuantity?: number; categoryId?: string; images?: ImageDto[]; active?: boolean; featured?: boolean }
+interface ProductSizeDto { sizeOptionId?: string; name?: string; description?: string; stockQuantity?: number }
+interface ProductDto { id?: string; name?: string; slug?: string; description?: string; sku?: string; price?: MoneyDto; effectivePrice?: MoneyDto; discountPercentage?: number; stockStatus?: Product['stockStatus']; stockQuantity?: number; sizes?: ProductSizeDto[]; sizeGroupId?: string; categoryId?: string; images?: ImageDto[]; active?: boolean; featured?: boolean }
 interface CategoryDto { id?: string; name?: string; slug?: string; parentId?: string; imageUrl?: string; displayOrder?: number; active?: boolean; featured?: boolean }
 interface UserDto { id?: string; email?: string; firstName?: string; lastName?: string; phone?: string; role?: User['role']; enabled?: boolean; createdAt?: string }
 interface AddressDto extends Omit<Address, 'id'> { id?: string }
-interface CartItemDto { productId?: string; productName?: string; unitPrice?: MoneyDto; quantity?: number; subtotal?: MoneyDto }
+interface CartItemDto { productId?: string; productName?: string; sizeOptionId?: string; sizeName?: string; unitPrice?: MoneyDto; quantity?: number; subtotal?: MoneyDto }
 interface CartDto { id?: string; items?: CartItemDto[]; totalAmount?: MoneyDto; itemCount?: number }
+interface ShippingSettingsDto { fee?: MoneyDto; freeShippingThreshold?: MoneyDto; notice?: string }
 interface PageDto<T> { content?: T[]; page?: number; size?: number; totalElements?: number; totalPages?: number }
 interface DiscountDto { discount?: { type?: string; value?: number; maxDiscountAmount?: number } }
 type CouponDto = Omit<Coupon, 'discountType' | 'discountValue' | 'maxDiscountAmount'> & DiscountDto;
@@ -23,6 +26,10 @@ type CustomerCouponDto = Omit<CustomerCoupon, 'discountType' | 'discountValue' |
 const MAX_IDS_PER_REQUEST = 100;
 
 const money = (dto?: MoneyDto): Money => ({ amount: Number(dto?.amount ?? 0), currency: dto?.currency ?? 'TRY' });
+
+function mapSize(dto: ProductSizeDto): ProductSize {
+  return { sizeOptionId: dto.sizeOptionId ?? '', name: dto.name ?? '', description: dto.description ?? '', stockQuantity: dto.stockQuantity ?? 0 };
+}
 
 function mapProduct(dto: ProductDto): Product {
   const images = (dto.images ?? []).map((image, index) => ({
@@ -37,7 +44,12 @@ function mapProduct(dto: ProductDto): Product {
     originalPrice: effectivePrice.amount < listPrice.amount ? listPrice.amount : undefined, discountPercentage: dto.discountPercentage ? Number(dto.discountPercentage) : undefined, currency: effectivePrice.currency,
     imageUrl: images.find((image) => image.isPrimary)?.url ?? images[0]?.url ?? fallbackProductImage, images,
     featured: dto.featured ?? false, active: dto.active ?? true, stockStatus: dto.stockStatus ?? 'OUT_OF_STOCK', stockQuantity: dto.stockQuantity ?? 0,
+    sizes: (dto.sizes ?? []).map(mapSize), sizeGroupId: dto.sizeGroupId,
   };
+}
+
+function mapShippingSettings(dto: ShippingSettingsDto): ShippingSettings {
+  return { fee: money(dto.fee).amount, freeThreshold: money(dto.freeShippingThreshold).amount, notice: dto.notice ?? '' };
 }
 
 function mapCategory(dto: CategoryDto): Category {
@@ -57,10 +69,10 @@ function mapCoupon(dto: CouponDto): Coupon {
 }
 
 /** Kategorinin alanları JSON, görseli dosya olarak aynı istekte gider. */
-function categoryRequest({ image, ...data }: CategoryInput): FormData {
+async function categoryRequest({ image, ...data }: CategoryInput): Promise<FormData> {
   const body = new FormData();
   body.append('data', new Blob([JSON.stringify(data)], { type: 'application/json' }));
-  if (image) body.append('image', image);
+  if (image) body.append('image', await shrinkImage(image));
   return body;
 }
 
@@ -87,7 +99,7 @@ function mapOrder(dto: Record<string, unknown>): Order {
   const mapAddressValue = (value: unknown) => mapAddress((value ?? {}) as AddressDto);
   return {
     id: String(dto.id ?? ''), orderNumber: String(dto.orderNumber ?? ''), userId: dto.userId ? String(dto.userId) : undefined,
-    items: ((dto.items ?? []) as Array<Record<string, unknown>>).map((item) => ({ productId: String(item.productId ?? ''), productName: String(item.productName ?? ''), unitPrice: money(item.unitPrice as MoneyDto), quantity: Number(item.quantity ?? 0), subtotal: money(item.subtotal as MoneyDto) })),
+    items: ((dto.items ?? []) as Array<Record<string, unknown>>).map((item) => ({ productId: String(item.productId ?? ''), productName: String(item.productName ?? ''), sizeOptionId: String(item.sizeOptionId ?? ''), sizeName: String(item.sizeName ?? ''), unitPrice: money(item.unitPrice as MoneyDto), quantity: Number(item.quantity ?? 0), subtotal: money(item.subtotal as MoneyDto) })),
     status: String(dto.status ?? ''), shippingAddress: mapAddressValue(dto.shippingAddress), billingAddress: mapAddressValue(dto.billingAddress),
     subtotal: money(dto.subtotal as MoneyDto), discountAmount: money(dto.discountAmount as MoneyDto), shippingCost: money(dto.shippingCost as MoneyDto), totalAmount: money(dto.totalAmount as MoneyDto),
     couponCode: dto.couponCode ? String(dto.couponCode) : undefined, cargoTrackingLink: dto.cargoTrackingLink ? String(dto.cargoTrackingLink) : undefined,
@@ -116,20 +128,42 @@ export function createHttpServices(environment: RuntimeEnvironment): MiranneServ
 
   const remember = (products: Product[]) => { products.forEach((product) => productCache.set(product.id, product)); return products; };
 
+  const CATEGORIES_PATH = '/api/v1/categories/all';
+  const SHIPPING_PATH = '/api/v1/orders/shipping-settings';
+  const productPath = (id: string) => `/api/v1/products/${encodeURIComponent(id)}`;
+  const cartItemPath = (productId: string, sizeOptionId: string) => `/api/v1/cart/items/${productId}/sizes/${sizeOptionId}`;
+  const similarPath = (id: string) => `${productPath(id)}/similar`;
+  const startedRequests = new Map<string, Promise<unknown>>();
+  const startRequest = (path: string) => {
+    const response = client.request(path, { authenticated: false });
+    // Hatayı yanıtı okuyan sayfa gösterir.
+    response.catch(() => undefined);
+    startedRequests.set(path, response);
+  };
+  /** Önceden başlatılan isteğin yanıtı yalnızca bir kez kullanılır; sonraki okumalar sunucudan güncel veriyi alır. */
+  const readPublic = <T>(path: string): Promise<T> => {
+    const started = startedRequests.get(path);
+    startedRequests.delete(path);
+    return (started as Promise<T> | undefined) ?? client.request<T>(path, { authenticated: false });
+  };
+
   const getProductsByIds = async (ids: string[]): Promise<Product[]> => {
     const groups = Array.from({ length: Math.ceil(ids.length / MAX_IDS_PER_REQUEST) }, (_, index) => ids.slice(index * MAX_IDS_PER_REQUEST, (index + 1) * MAX_IDS_PER_REQUEST));
     const loaded = await Promise.all(groups.map((group) => client.request<ProductDto[]>(`/api/v1/products/by-ids${queryString({ ids: group.join(',') })}`, { authenticated: false })));
     return remember(loaded.flat().map(mapProduct));
   };
 
-  /** Sepet yanıtında görsel ve stok yoktur; daha önce yüklenmemiş ürünlerin bilgisi ayrıca istenir. */
+  const cachedSize = ({ productId = '', sizeOptionId }: CartItemDto) => productCache.get(productId)?.sizes.find((size) => size.sizeOptionId === sizeOptionId);
+
+  /** Sepet yanıtında görsel ve stok yoktur; ürün ya da ölçüsü daha önce yüklenmediyse bilgisi ayrıca istenir. */
   const mapCart = async (dto: CartDto): Promise<Cart> => {
     const items = dto.items ?? [];
-    await getProductsByIds(items.flatMap(({ productId }) => (productId && !productCache.has(productId) ? [productId] : [])));
+    await getProductsByIds([...new Set(items.flatMap((item) => (item.productId && !cachedSize(item) ? [item.productId] : [])))]);
     return {
       id: dto.id,
       items: items.map((item) => ({
         product: productCache.get(item.productId ?? '') ?? mapProduct({ id: item.productId, slug: item.productId, name: item.productName, price: item.unitPrice, effectivePrice: item.unitPrice, stockStatus: 'IN_STOCK', stockQuantity: 1 }),
+        size: cachedSize(item) ?? mapSize({ sizeOptionId: item.sizeOptionId, name: item.sizeName, stockQuantity: item.quantity }),
         quantity: item.quantity ?? 0,
       })),
       totalAmount: money(dto.totalAmount), itemCount: dto.itemCount ?? 0,
@@ -140,6 +174,7 @@ export function createHttpServices(environment: RuntimeEnvironment): MiranneServ
     environment,
     auth: {
       isAuthenticated: () => Boolean(authSession.getTokens()?.accessToken),
+      onSessionExpired: (listener) => client.onSessionExpired(listener),
       async beginLogin(returnTo = '/') {
         const verifier = randomUrlSafe(); const state = randomUrlSafe(24); const challenge = await createPkceChallenge(verifier);
         authSession.setPkce({ verifier, state, returnTo });
@@ -167,30 +202,34 @@ export function createHttpServices(environment: RuntimeEnvironment): MiranneServ
       register: async (payload) => mapUser(await client.request<UserDto>('/api/v1/auth/register', { method: 'POST', authenticated: false, body: json({ firstName: payload.firstName, lastName: payload.lastName, email: payload.email, phone: payload.phone, password: payload.password }) })),
       forgotPassword: async (email) => { await client.request('/api/v1/auth/password/forgot', { method: 'POST', authenticated: false, body: json({ email }) }); },
       resetPassword: async (token, newPassword) => { await client.request('/api/v1/auth/password/reset', { method: 'POST', authenticated: false, body: json({ token, newPassword }) }); },
+      sendVerificationCode: async (email) => { await client.request('/api/v1/auth/email-verification', { method: 'POST', authenticated: false, body: json({ email }) }); },
+      verifyEmail: async (email, code) => { await client.request('/api/v1/auth/email-verification/confirm', { method: 'POST', authenticated: false, body: json({ email, verificationCode: code }) }); },
       getProfile: async () => mapUser(await client.request<UserDto>('/api/v1/users/me')),
       updateProfile: async (payload) => mapUser(await client.request<UserDto>('/api/v1/users/me', { method: 'PUT', body: json(payload) })),
       changePassword: async (currentPassword, newPassword) => { await client.request('/api/v1/users/me/password', { method: 'PUT', body: json({ currentPassword, newPassword }) }); },
     },
     catalog: {
+      startLoading: (productId) => [CATEGORIES_PATH, SHIPPING_PATH, ...(productId ? [productPath(productId), similarPath(productId)] : [])].forEach(startRequest),
       getProducts: async (query = {}) => {
         const result = mapPage(await client.request<PageDto<ProductDto>>(`/api/v1/products${queryString(query)}`, { authenticated: false }), mapProduct);
         remember(result.content);
         return result;
       },
       getProduct: async (slug) => {
-        const product = mapProduct(await client.request<ProductDto>(`/api/v1/products/${encodeURIComponent(slug)}`, { authenticated: false }));
+        const product = mapProduct(await readPublic<ProductDto>(productPath(slug)));
         remember([product]);
         return product;
       },
+      getLoadedProduct: (slug) => [...productCache.values()].find((product) => product.slug === slug),
       getProductsByIds,
-      getSimilarProducts: async (id) => remember((await client.request<ProductDto[]>(`/api/v1/products/${encodeURIComponent(id)}/similar`, { authenticated: false })).map(mapProduct)),
-      getCategories: async () => (await client.request<CategoryDto[]>('/api/v1/categories/all', { authenticated: false })).map(mapCategory),
+      getSimilarProducts: async (id) => remember((await readPublic<ProductDto[]>(similarPath(id))).map(mapProduct)),
+      getCategories: async () => (await readPublic<CategoryDto[]>(CATEGORIES_PATH)).map(mapCategory),
     },
     cart: {
       get: async () => mapCart(await client.request<CartDto>('/api/v1/cart')),
-      add: async (productId, quantity) => mapCart(await client.request<CartDto>('/api/v1/cart/items', { method: 'POST', body: json({ productId, quantity }) })),
-      update: async (productId, quantity) => mapCart(await client.request<CartDto>(`/api/v1/cart/items/${productId}`, { method: 'PUT', body: json({ quantity }) })),
-      remove: async (productId) => mapCart(await client.request<CartDto>(`/api/v1/cart/items/${productId}`, { method: 'DELETE' })),
+      add: async (productId, sizeOptionId, quantity) => mapCart(await client.request<CartDto>('/api/v1/cart/items', { method: 'POST', body: json({ productId, sizeOptionId, quantity }) })),
+      update: async (productId, sizeOptionId, quantity) => mapCart(await client.request<CartDto>(cartItemPath(productId, sizeOptionId), { method: 'PUT', body: json({ quantity }) })),
+      remove: async (productId, sizeOptionId) => mapCart(await client.request<CartDto>(cartItemPath(productId, sizeOptionId), { method: 'DELETE' })),
       clear: async () => { await client.request('/api/v1/cart', { method: 'DELETE' }); },
     },
     profile: {
@@ -201,7 +240,11 @@ export function createHttpServices(environment: RuntimeEnvironment): MiranneServ
       setDefaultAddress: async (id) => { await client.request(`/api/v1/users/me/addresses/${id}/default`, { method: 'PATCH' }); },
     },
     favorites: {
-      list: async (page = 0, size = 20) => mapPage(await client.request<PageDto<ProductDto>>(`/api/v1/favorites${queryString({ page, size })}`), mapProduct),
+      list: async (page = 0, size = 20) => {
+        const result = mapPage(await client.request<PageDto<ProductDto>>(`/api/v1/favorites${queryString({ page, size })}`), mapProduct);
+        remember(result.content);
+        return result;
+      },
       add: async (productId) => { await client.request(`/api/v1/favorites/${productId}`, { method: 'POST' }); },
       remove: async (productId) => { await client.request(`/api/v1/favorites/${productId}`, { method: 'DELETE' }); },
       productIds: async () => client.request<string[]>('/api/v1/favorites/product-ids'),
@@ -209,12 +252,14 @@ export function createHttpServices(environment: RuntimeEnvironment): MiranneServ
     orders: {
       list: async (page = 0, size = 20) => mapPage(await client.request<PageDto<Record<string, unknown>>>(`/api/v1/orders${queryString({ page, size })}`), mapOrder),
       create: async (input) => mapOrder(await client.request<Record<string, unknown>>('/api/v1/orders', { method: 'POST', body: json(input) })),
+      sendGuestVerificationCode: async (email) => { await client.request('/api/v1/orders/guest/email-verification', { method: 'POST', authenticated: false, body: json({ email }) }); },
       createGuest: async (input) => {
         const result = await client.request<{ order: Record<string, unknown>; checkoutToken: string; checkoutTokenExpiresAt: string }>('/api/v1/orders/guest', { method: 'POST', authenticated: false, body: json(input) });
         return { ...result, order: mapOrder(result.order) };
       },
       track: async (orderNumber, proof = {}) => mapOrder(await client.request<Record<string, unknown>>(`/api/v1/orders/track/${encodeURIComponent(orderNumber)}`, { authenticated: false, headers: { ...(proof.checkoutToken ? { 'X-Checkout-Token': proof.checkoutToken } : {}), ...(proof.email ? { 'X-Guest-Email': proof.email } : {}) } })),
       getBankTransfer: async () => client.request<BankTransferDetails>('/api/v1/orders/bank-transfer', { authenticated: false }),
+      getShippingSettings: async () => mapShippingSettings(await readPublic<ShippingSettingsDto>(SHIPPING_PATH)),
     },
     // TODO: Örnek veri. Backend hazır olunca GET /api/v1/store/info ve GET /api/v1/store/legal/{slug} çağrılacak.
     store: {
@@ -240,24 +285,28 @@ export function createHttpServices(environment: RuntimeEnvironment): MiranneServ
         const { image, ...data } = input;
         const body = new FormData();
         body.append('data', new Blob([json(data)], { type: 'application/json' }));
-        body.append('image', image);
+        body.append('image', await shrinkImage(image));
         return mapProduct(await client.request<ProductDto>('/api/v1/admin/products', { method: 'POST', body }));
       },
       updateProduct: async (id, input) => mapProduct(await client.request<ProductDto>(`/api/v1/admin/products/${id}`, { method: 'PUT', body: json(input) })),
       deleteProduct: async (id) => { await client.request(`/api/v1/admin/products/${id}`, { method: 'DELETE' }); },
       setProductFeatured: async (id, featured) => { await client.request(`/api/v1/admin/products/${id}/featured`, { method: 'PATCH', body: json({ featured }) }); },
-      updateStock: async (id, quantity, status) => { await client.request(`/api/v1/admin/products/${id}/stock`, { method: 'PATCH', body: json({ quantity, status }) }); return services.admin.getProduct(id); },
-      uploadProductImage: async (id, file, altText) => { const body = new FormData(); body.append('file', file); await client.request(`/api/v1/admin/products/${id}/images${queryString({ altText })}`, { method: 'POST', body }); return services.admin.getProduct(id); },
+      updateStock: async (id, sizes, status) => { await client.request(`/api/v1/admin/products/${id}/stock`, { method: 'PATCH', body: json({ ...sizes, status }) }); return services.admin.getProduct(id); },
+      uploadProductImage: async (id, file, altText) => { const body = new FormData(); body.append('file', await shrinkImage(file)); await client.request(`/api/v1/admin/products/${id}/images${queryString({ altText })}`, { method: 'POST', body }); return services.admin.getProduct(id); },
       deleteProductImage: async (id, imageId) => { await client.request(`/api/v1/admin/products/${id}/images/${imageId}`, { method: 'DELETE' }); },
       setPrimaryImage: async (id, imageId) => { await client.request(`/api/v1/admin/products/${id}/images/${imageId}/primary`, { method: 'PATCH' }); return services.admin.getProduct(id); },
       reorderImages: async (id, imageIds) => { await client.request(`/api/v1/admin/products/${id}/images/reorder`, { method: 'PUT', body: json({ imageIds }) }); return services.admin.getProduct(id); },
+      getSizeGroups: async () => client.request<SizeGroup[]>('/api/v1/admin/size-groups'),
+      createSizeGroup: async (input) => client.request('/api/v1/admin/size-groups', { method: 'POST', body: json(input) }),
+      updateSizeGroup: async (id, input) => client.request(`/api/v1/admin/size-groups/${id}`, { method: 'PUT', body: json(input) }),
+      deleteSizeGroup: async (id) => { await client.request(`/api/v1/admin/size-groups/${id}`, { method: 'DELETE' }); },
       getCategories: async () => {
         const categories = (await client.request<CategoryDto[]>('/api/v1/admin/categories')).map(mapCategory);
         return categories.filter((item) => !item.parentId).flatMap((root) => [root, ...categories.filter((item) => item.parentId === root.id)]);
       },
       setCategoryFeatured: async (id, featured) => { await client.request(`/api/v1/admin/categories/${id}/featured`, { method: 'PATCH', body: json({ featured }) }); },
-      createCategory: async (input: CategoryInput) => client.request('/api/v1/admin/categories', { method: 'POST', body: categoryRequest(input) }),
-      updateCategory: async (id, input: CategoryInput) => client.request(`/api/v1/admin/categories/${id}`, { method: 'PUT', body: categoryRequest(input) }),
+      createCategory: async (input: CategoryInput) => client.request('/api/v1/admin/categories', { method: 'POST', body: await categoryRequest(input) }),
+      updateCategory: async (id, input: CategoryInput) => client.request(`/api/v1/admin/categories/${id}`, { method: 'PUT', body: await categoryRequest(input) }),
       deleteCategory: async (id) => { await client.request(`/api/v1/admin/categories/${id}`, { method: 'DELETE' }); },
       searchOrders: async (query = {}) => mapPage(await client.request<PageDto<Record<string, unknown>>>(`/api/v1/admin/orders${queryString(query)}`), mapAdminOrder),
       getOrder: async (id) => mapAdminOrder(await client.request<Record<string, unknown>>(`/api/v1/admin/orders/${id}`)),
@@ -265,6 +314,7 @@ export function createHttpServices(environment: RuntimeEnvironment): MiranneServ
       setCargo: async (id, cargoCompany, trackingLink) => { await client.request(`/api/v1/admin/orders/${id}/cargo`, { method: 'PATCH', body: json({ cargoCompany, trackingLink }) }); return services.admin.getOrder(id); },
       retryOrderEmail: async (id) => { await client.request(`/api/v1/admin/orders/${id}/email/retry`, { method: 'POST' }); return services.admin.getOrder(id); },
       confirmOrderEmail: async (id, note) => { await client.request(`/api/v1/admin/orders/${id}/email/confirmation`, { method: 'POST', body: json({ note }) }); return services.admin.getOrder(id); },
+      updateShippingSettings: async ({ fee, freeThreshold, notice }) => mapShippingSettings(await client.request<ShippingSettingsDto>('/api/v1/admin/shipping-settings', { method: 'PUT', body: json({ fee, freeShippingThreshold: freeThreshold, notice }) })),
       searchCoupons: async (query = {}) => mapPage(await client.request<PageDto<CouponDto>>(`/api/v1/admin/coupons${queryString(query)}`), mapCoupon),
       getCoupon: async (id) => mapCoupon(await client.request<CouponDto>(`/api/v1/admin/coupons/${id}`)),
       createCoupon: async (input: CouponInput) => mapCoupon(await client.request<CouponDto>('/api/v1/admin/coupons', { method: 'POST', body: json(couponRequest(input)) })),

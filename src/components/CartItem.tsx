@@ -11,16 +11,16 @@ export function CartItem({ item }: { item: CartItemModel }) {
   if (!data) return null;
   const { cart } = data.content;
   const change = async (quantity: number) => {
-    try { await updateCartQuantity(item.product.id, quantity); }
+    try { await updateCartQuantity(item, quantity); }
     catch (caught) { showToast(caught instanceof Error ? caught.message : cart.updateError, { tone: 'error' }); }
   };
 
   return (
     <article className="cart-item">
       <img src={item.product.imageUrl} alt="" />
-      <div className="cart-item-copy"><a href={`#${PRODUCT_DETAIL_PREFIX}${item.product.slug}`}>{item.product.name}</a><span>{item.product.sku}</span></div>
+      <div className="cart-item-copy"><a href={`#${PRODUCT_DETAIL_PREFIX}${item.product.slug}`}>{item.product.name}</a><span>{cart.size}: {item.size.name}</span><span>{item.product.sku}</span></div>
       <div className="cart-item-footer">
-        <QuantityControl removable value={item.quantity} max={item.product.stockQuantity} label={`${item.product.name}, ${cart.quantity}`}
+        <QuantityControl removable value={item.quantity} max={item.size.stockQuantity} label={`${item.product.name}, ${item.size.name}, ${cart.quantity}`}
           decreaseLabel={item.quantity === 1 ? cart.remove : cart.decrease} increaseLabel={cart.increase} onChange={(quantity) => void change(quantity)} />
         <div className="cart-item-price">
           <strong>{formatCurrency(item.product.price * item.quantity)}</strong>

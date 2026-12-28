@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { PageTitle } from '../components/PageTitle';
 import { ListSkeleton } from '../components/Skeleton';
+import { SHIPPING_TEXT_PLACEHOLDER } from '../constants/app';
 import { useRuntime } from '../context/RuntimeContext';
 import { useApp } from '../hooks/useApp';
 import type { LegalDocument } from '../models';
 import { formatLongDate } from '../utils/formatters';
+import { shippingText } from '../utils/shipping';
 
 /** Teslimat ve iade, mesafeli satış sözleşmesi ve KVKK metinleri için ortak sayfa. */
 export function LegalPage({ slug }: { slug: string }) {
@@ -35,7 +37,7 @@ export function LegalPage({ slug }: { slug: string }) {
       {document.sections.map((section) => (
         <section key={section.heading}>
           <h2>{section.heading}</h2>
-          {section.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+          {section.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph.replace(SHIPPING_TEXT_PLACEHOLDER, shippingText(data.shipping))}</p>)}
         </section>
       ))}
     </main>

@@ -29,6 +29,7 @@ import { TrackOrderPage } from './pages/TrackOrderPage';
 import { CheckoutPage } from './pages/CheckoutPage';
 import { ContactPage } from './pages/ContactPage';
 import { LegalPage } from './pages/LegalPage';
+import { VerifyEmailPage } from './pages/VerifyEmailPage';
 import './styles/layout.css';
 import './styles/home.css';
 import './styles/catalog.css';
@@ -54,6 +55,7 @@ function RouteView() {
   if (path === ROUTES.FORGOT_PASSWORD) return <ForgotPasswordPage />;
   if (path === ROUTES.RESET_PASSWORD) return <ResetPasswordPage />;
   if (path === ROUTES.RESET_SUCCESS) return <ResetSuccessPage />;
+  if (path === ROUTES.VERIFY_EMAIL) return <VerifyEmailPage />;
   if (path === ROUTES.CART) return <CartPage />;
   if (path === ROUTES.PROFILE) return <ProfilePage />;
   if (path === ROUTES.FAVORITES) return <FavoritesPage />;

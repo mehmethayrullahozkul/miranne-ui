@@ -5,12 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#ffffff" />
     <meta name="description" content="Miranne'in küçük seriler hâlinde hazırlanan el yapımı takı koleksiyonlarını keşfedin." />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>Miranne</title>
+    <!-- Yapılandırma, arayüz kodu inerken istenir; config/runtimeConfig.ts bu yanıtı kullanır. -->
+    <script>window.appConfigRequest = fetch('/config/app-config.json', { cache: 'no-store' });</script>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Arayüz kodu inene kadar görünür; components/AsyncState.tsx içindeki LoadingView ile aynı olmalıdır. -->
+    <div id="root"><main class="state-page" style="min-height:100dvh;overflow:hidden" aria-busy="true"><span class="bead-string threading" role="img" aria-label="Miranne"><span class="bead" style="--bead-color:var(--bead-cobalt);--order:0"></span><span class="bead" style="--bead-color:var(--bead-pink);--order:1"></span><span class="bead cube" style="--bead-color:var(--bead-turquoise);--order:2"></span><span class="bead letter" style="--order:3">M</span><span class="bead letter" style="--order:4">İ</span><span class="bead letter" style="--order:5">R</span><span class="bead letter" style="--order:6">A</span><span class="bead letter" style="--order:7">N</span><span class="bead letter" style="--order:8">N</span><span class="bead letter" style="--order:9">E</span><span class="bead" style="--bead-color:var(--bead-pink);--order:10"></span><span class="bead cube" style="--bead-color:var(--bead-turquoise);--order:11"></span><span class="bead" style="--bead-color:var(--bead-sky);--order:12"></span></span><p>Miranne hazırlanıyor…</p></main></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

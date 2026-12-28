@@ -2,6 +2,7 @@ import { LEGAL_PREFIX, LEGAL_SLUGS, ROUTES } from '../constants/app';
 import { useApp } from '../hooks/useApp';
 import { useStoreInfo } from '../hooks/useStoreInfo';
 import { phoneHref } from '../utils/phone';
+import { shippingText } from '../utils/shipping';
 import { BeadString } from './BeadString';
 
 export function AppFooter() {
@@ -33,7 +34,7 @@ export function AppFooter() {
           </div>
           <div className="footer-facts">
             <h2>{footer.facts}</h2>
-            <ul><li>{footer.shipping}</li><li>{footer.payment}</li><li>{footer.gift}</li></ul>
+            <ul><li>{shippingText(data.shipping)}</li><li>{footer.payment}</li><li>{footer.gift}</li></ul>
           </div>
         </div>
         <p className="footer-legal">© {new Date().getFullYear()} {data.content.brandName}</p>

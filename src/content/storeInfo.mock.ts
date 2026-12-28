@@ -1,4 +1,4 @@
-import { LEGAL_SLUGS } from '../constants/app';
+import { LEGAL_SLUGS, SHIPPING_TEXT_PLACEHOLDER } from '../constants/app';
 import type { LegalDocument, StoreInfo } from '../models';
 
 /**
@@ -19,7 +19,7 @@ export const mockLegalDocuments: LegalDocument[] = [
   {
     slug: LEGAL_SLUGS.RETURNS, title: 'Teslimat ve iade', updatedAt: '2026-12-12', draft: true,
     sections: [
-      { heading: 'Teslimat', paragraphs: ['Ödemeniz onaylandıktan sonra siparişiniz hazırlanır ve kargoya verilir. Tüm siparişlerde kargo ücretsizdir.', 'Tahmini kargoya veriliş süresi: [gün sayısı] iş günü. Anlaşmalı kargo firması: [kargo firması].'] },
+      { heading: 'Teslimat', paragraphs: [`Ödemeniz onaylandıktan sonra siparişiniz hazırlanır ve kargoya verilir. ${SHIPPING_TEXT_PLACEHOLDER}.`, 'Tahmini kargoya veriliş süresi: [gün sayısı] iş günü. Anlaşmalı kargo firması: [kargo firması].'] },
       { heading: 'Cayma hakkı', paragraphs: ['Ürünü teslim aldığınız günden itibaren 14 gün içinde gerekçe göstermeden cayma hakkınızı kullanabilirsiniz.', 'Cayma hakkının kullanılamadığı ürünler: [istisnalar].'] },
       { heading: 'İade nasıl yapılır?', paragraphs: ['Sipariş numaranızı belirterek bize e-posta gönderin. Ürünü [iade adresi] adresine [anlaşmalı kargo firması] ile gönderebilirsiniz.', 'İade kargo ücreti: [kimin karşılayacağı]. Ücret iadesi süresi ve yöntemi: [süre ve yöntem].'] },
       { heading: 'Hasarlı veya hatalı ürün', paragraphs: ['[Hasarlı ya da hatalı gelen ürün için izlenecek yol]'] },

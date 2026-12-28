@@ -18,6 +18,10 @@ export interface RuntimeEnvironment {
   shell: AppShell;
 }
 
+declare global {
+  interface Window { /** index.html içinde başlatılır. */ appConfigRequest: Promise<Response> }
+}
+
 function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === 'string');
 }
@@ -44,7 +48,7 @@ function resolveShell(config: RuntimeConfig): AppShell {
 }
 
 export async function loadRuntimeEnvironment(): Promise<RuntimeEnvironment> {
-  const response = await fetch('/config/app-config.json', { cache: 'no-store' });
+  const response = await window.appConfigRequest;
   if (!response.ok) throw new Error('Uygulama yapılandırması yüklenemedi.');
   const config = validateConfig(await response.json());
   return { config, shell: resolveShell(config) };

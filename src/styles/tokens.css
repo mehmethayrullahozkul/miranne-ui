@@ -56,6 +56,20 @@
   --tap-size: 44px;
 }
 
+/* Mor ağırlıklı tema: constants/app.ts içindeki STORE_THEME 'pink-purple' iken yalnızca mağazada geçerlidir.
+   Yalnızca zemin, metin ve eylem renkleri değişir; durum ve boncuk renkleri temadan bağımsızdır. */
+:root[data-theme="pink-purple"] {
+  --color-mist: #f5effa;
+  --color-mist-deep: #e9dcf3;
+  --color-line: #e3d5ee;
+  --color-line-strong: #9a86ad;
+  --color-text: #2a1638;
+  --color-muted: #6b587a;
+  --color-primary: #6d28d9;
+  --color-primary-hover: #5521b0;
+  --color-primary-soft: #efe7fd;
+}
+
 @media (min-width: 768px) {
   :root { --page-gutter: max(32px, calc((100vw - var(--page-width)) / 2)); --header-height: 76px; }
 }

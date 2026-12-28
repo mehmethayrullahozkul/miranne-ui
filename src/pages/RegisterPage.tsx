@@ -1,17 +1,27 @@
 import { useState, type FormEvent } from 'react';
+import { EmailCodeDialog } from '../components/EmailCodeDialog';
+import { isCompleteCode } from '../components/EmailCodeField';
 import { FormField, PhoneField } from '../components/FormField';
 import { PrimaryButton } from '../components/PrimaryButton';
+import { ROUTES } from '../constants/app';
+import { useRuntime } from '../context/RuntimeContext';
 import { useToast } from '../context/ToastContext';
 import { useApp } from '../hooks/useApp';
 import { hasErrors, registerRules, validate, type FieldErrors } from '../utils/validation';
 
 export function RegisterPage() {
-  const { data, registerUser } = useApp();
+  const { services } = useRuntime();
+  const { data, registerUser, navigate } = useApp();
   const showToast = useToast();
   const [values, setValues] = useState({ firstName: '', lastName: '', email: '', phone: '', password: '', passwordConfirmation: '' });
   const [errors, setErrors] = useState<FieldErrors>({});
   const [submitError, setSubmitError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  /** Kaydı tamamlanan hesabın e-postası ve kodun gönderildiği an; kod girilene kadar form yerine doğrulama gösterilir. */
+  const [pending, setPending] = useState<{ email: string; sentAt: number } | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [code, setCode] = useState('');
+  const [codeError, setCodeError] = useState('');
   if (!data) return null;
   const copy = data.content.auth;
   const update = (key: keyof typeof values, value: string) => { setValues((current) => ({ ...current, [key]: value })); setErrors((current) => ({ ...current, [key]: undefined })); };
@@ -23,10 +33,36 @@ export function RegisterPage() {
     setErrors(nextErrors); setSubmitError('');
     if (hasErrors(nextErrors)) return;
     setSubmitting(true);
-    try { await registerUser(values); showToast(copy.registered); }
-    catch (caught) { setSubmitError(caught instanceof Error ? caught.message : 'Hesap oluşturulamadı.'); }
+    try {
+      await registerUser(values);
+      showToast(copy.registered);
+      setPending({ email: values.email.trim(), sentAt: Date.now() }); setCode(''); setCodeError(''); setDialogOpen(true);
+    } catch (caught) { setSubmitError(caught instanceof Error ? caught.message : 'Hesap oluşturulamadı.'); }
     finally { setSubmitting(false); }
   };
+
+  const verify = async (email: string) => {
+    if (!isCompleteCode(code)) { setCodeError(copy.invalidCode); return; }
+    setSubmitting(true); setCodeError('');
+    try { await services.auth.verifyEmail(email, code); showToast(copy.verified); navigate(ROUTES.LOGIN); }
+    catch (caught) { setCodeError(caught instanceof Error ? caught.message : 'E-posta doğrulanamadı.'); }
+    finally { setSubmitting(false); }
+  };
+
+  const resend = async (email: string) => {
+    setSubmitting(true); setCodeError('');
+    try { await services.auth.sendVerificationCode(email); setPending({ email, sentAt: Date.now() }); setCode(''); showToast(copy.codeResent); }
+    catch (caught) { setCodeError(caught instanceof Error ? caught.message : 'Kod gönderilemedi.'); }
+    finally { setSubmitting(false); }
+  };
+
+  if (pending) return (
+    <main className="auth-page"><section className="auth-card">
+      <h1>{copy.verifyTitle}</h1><p>{copy.registered}</p>
+      <PrimaryButton type="button" onClick={() => setDialogOpen(true)}>{copy.verifyAction}</PrimaryButton>
+      {dialogOpen && <EmailCodeDialog title={copy.verifyTitle} hint={copy.verifySubtitle} confirmLabel={copy.verifyAction} email={pending.email} sentAt={pending.sentAt} code={code} error={codeError} submitting={submitting} onCodeChange={(value) => { setCode(value); setCodeError(''); }} onResend={() => void resend(pending.email)} onConfirm={() => void verify(pending.email)} onClose={() => setDialogOpen(false)} />}
+    </section></main>
+  );
 
   return (
     <main className="auth-page"><section className="auth-card"><h1>{copy.createAccount}</h1><p>{copy.registerSubtitle}</p>{submitError && <p className="page-error" role="alert">{submitError}</p>}<form onSubmit={submit} noValidate>

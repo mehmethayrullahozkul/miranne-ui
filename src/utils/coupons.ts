@@ -1,4 +1,5 @@
 import type { CartItem, Category, Coupon, CouponCondition, CustomerCoupon } from '../models';
+import { distinctProductCount } from './cart';
 import { formatCurrency } from './formatters';
 
 export const couponDiscount = ({ discountType, discountValue }: Pick<Coupon, 'discountType' | 'discountValue'>): string => (discountType === 'PERCENTAGE' ? `%${discountValue.toLocaleString('tr-TR')}` : formatCurrency(discountValue));
@@ -18,7 +19,7 @@ function conditionText(condition: CouponCondition, cartItems: CartItem[], catego
       return { label: `En az ${formatCurrency(minAmount)} tutarında alışverişte geçerli`, missing: total < minAmount ? `${formatCurrency(minAmount - total)} tutarında ürün daha ekleyin` : undefined };
     }
     case 'MIN_PRODUCT_COUNT': {
-      const missingCount = Number(condition.minProductCount) - cartItems.length;
+      const missingCount = Number(condition.minProductCount) - distinctProductCount(cartItems);
       return { label: `Sepette en az ${condition.minProductCount} farklı ürün olmalı`, missing: missingCount > 0 ? `${missingCount} farklı ürün daha ekleyin` : undefined };
     }
     case 'CATEGORY_SPECIFIC': {

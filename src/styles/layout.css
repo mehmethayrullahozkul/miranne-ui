@@ -30,6 +30,27 @@
 .section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-5); }
 .section-heading h2 { margin: 0; font-size: var(--text-2xl); }
 
+/* Sayfa geçişi: içerik yumuşakça değişir, üst menü yerinde kalır. Geçişi utils/pageTransition.ts başlatır. */
+.app-header { view-transition-name: app-header; }
+.drawer-layer.is-open { view-transition-name: drawer; }
+:root:active-view-transition :is(.drawer, .drawer-scrim) { transition: none; }
+::view-transition { pointer-events: none; }
+::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: .2s; }
+/* Menü, altından geçen fotoğrafın üstünde kalır. */
+::view-transition-group(app-header), ::view-transition-group(drawer) { z-index: 1; }
+/* Önce eski sayfa kaybolur, sonra yenisi belirir; yazılar birbirine karışmaz. */
+::view-transition-old(root) { animation-duration: .12s; }
+::view-transition-new(root) { animation-duration: .24s; animation-delay: .08s; }
+/* Fotoğrafı pageTransition.ts taşır; iki görüntü ortalanır, kendi boyunda durur ve çerçeveden taşmaz. */
+::view-transition-group(product-photo) { animation: none; }
+::view-transition-image-pair(product-photo) { overflow: clip; }
+::view-transition-old(product-photo), ::view-transition-new(product-photo) { top: 50%; left: 50%; width: auto; height: auto; translate: -50% -50%; }
+/* Tarayıcının hazır solması iki görüntünün ışığını toplar; üst üste duran fotoğraf parlar. */
+::view-transition-old(product-photo) { animation: photo-fade-out .12s both; }
+::view-transition-new(product-photo) { animation: photo-fade-in .12s both; }
+@keyframes photo-fade-out { to { opacity: 0; } }
+@keyframes photo-fade-in { from { opacity: 0; } }
+
 /* Alt bilgi */
 .app-footer { flex: none; overflow: hidden; background: var(--color-mist); }
 .footer-string { --bead: 34px; padding: 10px 0; background: linear-gradient(var(--color-surface) 50%, var(--color-mist) 50%); }

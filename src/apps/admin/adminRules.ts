@@ -15,11 +15,13 @@ const number = ({ min, max, required = false, whole = false }: { min: number; ma
 export const productRules = { name: requiredText(255), sku: requiredText(100), price: number({ min: 0.01, required: true }), discountPercentage: number({ min: 0, max: 99.99 }), categoryId: requiredText(), description: optionalText(5000) };
 export const stockRule = number({ min: 0, required: true, whole: true });
 export const categoryRules = { name: requiredText(255), displayOrder: number({ min: 0, required: true, whole: true }) };
+export const sizeGroupRules = { name: requiredText(100) };
 export const couponRules = {
   code: requiredText(50), description: optionalText(500), discountValue: number({ min: 0.01, required: true }), maxDiscountAmount: number({ min: 0.01 }),
   validFrom: requiredText(), validUntil: requiredText(), maxUsage: number({ min: 1, whole: true }), maxUsagePerUser: number({ min: 1, required: true, whole: true }),
   minAmount: number({ min: 0.01 }), minProductCount: number({ min: 1, whole: true }),
 };
+export const shippingRules = { fee: number({ min: 0, max: 100000, required: true }), freeThreshold: number({ min: 0.01, max: 100000 }), notice: optionalText(200) };
 const link: Rule = (value) => requiredText(500)(value) ?? (/^https?:\/\/\S+$/.test(value.trim()) ? undefined : 'Bağlantı http:// veya https:// ile başlamalı.');
 export const cargoRules = { cargoCompany: requiredText(100), trackingLink: link };
 

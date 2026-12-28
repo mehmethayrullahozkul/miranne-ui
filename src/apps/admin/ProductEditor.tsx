@@ -3,14 +3,14 @@ import { CheckboxField, FormField, SelectField, TextAreaField } from '../../comp
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { useRuntime } from '../../context/RuntimeContext';
 import { useToast } from '../../context/ToastContext';
-import type { Category, Product } from '../../models';
+import type { Category, Product, SizeGroup } from '../../models';
 import { formatCurrency } from '../../utils/formatters';
-import { stockStatusFor } from '../../utils/stock';
 import { useForm, useLoad } from './adminHooks';
 import { adminHref, listHref, openAdmin } from './adminRoute';
-import { categoryPath, productRules, stockRule } from './adminRules';
+import { categoryPath, productRules } from './adminRules';
 import { AdminHeader, ConfirmDialog, Loaded, Panel } from './adminUi';
 import { IMAGE_TYPES, imageError, ProductImages } from './ProductImages';
+import { sizeStockError, SizeStockFields, sizeStockOf, toSizesInput } from './SizeStockFields';
 import { StockEditor } from './StockEditor';
 
 const BACK = { section: 'products', label: 'Ürünler' } as const;
@@ -19,8 +19,8 @@ export function ProductEditor({ id }: { id: string }) {
   const { services } = useRuntime();
   const isNew = id === 'yeni';
   const state = useLoad(async () => {
-    const [product, categories] = await Promise.all([isNew ? undefined : services.admin.getProduct(id), services.admin.getCategories()]);
-    return { product, categories };
+    const [product, categories, sizeGroups] = await Promise.all([isNew ? undefined : services.admin.getProduct(id), services.admin.getCategories(), services.admin.getSizeGroups()]);
+    return { product, categories, sizeGroups };
   }, [id, isNew, services]);
   const [removing, setRemoving] = useState(false);
   const showToast = useToast();
@@ -29,14 +29,14 @@ export function ProductEditor({ id }: { id: string }) {
     <>
       <AdminHeader back={BACK} title={isNew ? 'Yeni ürün' : state.data?.product?.name ?? 'Ürün'} />
       <Loaded {...state}>
-        {({ product, categories }) => {
-          const replace = (next: Product) => state.setData({ product: next, categories });
+        {({ product, categories, sizeGroups }) => {
+          const replace = (next: Product) => state.setData({ product: next, categories, sizeGroups });
           return (
             <div className="admin-columns">
-              <Panel title="Ürün bilgileri"><ProductForm product={product} categories={categories} onSaved={replace} /></Panel>
+              <Panel title="Ürün bilgileri"><ProductForm product={product} categories={categories} sizeGroups={sizeGroups} onSaved={replace} /></Panel>
               {product && (
                 <div className="admin-stack">
-                  <Panel title="Stok"><StockEditor product={product} onSaved={state.reload} /></Panel>
+                  <Panel title="Ölçüler ve stok"><StockEditor key={stockKey(product)} product={product} groups={sizeGroups} onSaved={state.reload} /></Panel>
                   <Panel title="Görseller"><ProductImages product={product} onChanged={replace} /></Panel>
                   <Panel title="Ürünü sil">
                     <p className="admin-note">Daha önce sipariş edilmiş ürün silinemez. Mağazadan çıkarmak için &quot;Satışta&quot; işaretini kaldırmanız yeterli.</p>
@@ -58,21 +58,26 @@ export function ProductEditor({ id }: { id: string }) {
   );
 }
 
-function ProductForm({ product, categories, onSaved }: { product?: Product; categories: Category[]; onSaved: (product: Product) => void }) {
+/** Stok sunucuda değiştiyse (ör. yeni sipariş) stok formu güncel değerlerle yeniden açılır. */
+const stockKey = (product: Product) => product.sizes.map((size) => `${size.sizeOptionId}:${size.stockQuantity}`).join();
+
+function ProductForm({ product, categories, sizeGroups, onSaved }: { product?: Product; categories: Category[]; sizeGroups: SizeGroup[]; onSaved: (product: Product) => void }) {
   const { services } = useRuntime();
   const showToast = useToast();
   const [active, setActive] = useState(product?.active ?? true);
   const [featured, setFeatured] = useState(product?.featured ?? false);
   const [image, setImage] = useState<File | null>(null);
+  const [sizes, setSizes] = useState(() => sizeStockOf());
   const { form, values, errors, field, set, saving, submit } = useForm({
     initial: () => ({
       name: product?.name ?? '', sku: product?.sku ?? '', categoryId: product?.categoryId ?? '', description: product?.description ?? '',
-      price: product ? String(product.originalPrice ?? product.price) : '', discountPercentage: String(product?.discountPercentage ?? ''), stock: '0', image: '',
+      price: product ? String(product.originalPrice ?? product.price) : '', discountPercentage: String(product?.discountPercentage ?? ''), sizes: '', image: '',
     }),
-    rules: product ? productRules : { ...productRules, stock: stockRule },
+    rules: productRules,
     check: () => {
-      const problem = product ? undefined : image ? imageError(image) : 'Ürün görseli seçin.';
-      return problem ? { image: problem } : {};
+      if (product) return {};
+      const imageProblem = image ? imageError(image) : 'Ürün görseli seçin.'; const sizesProblem = sizeStockError(sizes);
+      return { ...(imageProblem && { image: imageProblem }), ...(sizesProblem && { sizes: sizesProblem }) };
     },
   });
 
@@ -83,13 +88,8 @@ function ProductForm({ product, categories, onSaved }: { product?: Product; cate
       price, discountPercentage: discount > 0 ? discount : undefined,
     };
     if (product) { onSaved(await services.admin.updateProduct(product.id, input)); showToast('Ürün kaydedildi'); return; }
-    const created = await services.admin.createProduct({ ...input, image: image ?? undefined });
-    const quantity = Number(values.stock);
-    // Backend yeni ürünü stok 0 ile açar; stok ayrı istekle girilir.
-    try {
-      if (quantity > 0) await services.admin.updateStock(created.id, quantity, stockStatusFor(quantity));
-      showToast('Ürün eklendi');
-    } catch { showToast('Ürün eklendi ama stoğu kaydedilemedi. Stok adedini bu sayfadan girin.', { tone: 'error' }); }
+    const created = await services.admin.createProduct({ ...input, ...toSizesInput(sizes), image: image ?? undefined });
+    showToast('Ürün eklendi');
     openAdmin(adminHref('products', created.id));
   });
 
@@ -106,7 +106,7 @@ function ProductForm({ product, categories, onSaved }: { product?: Product; cate
       <TextAreaField id="product-description" className="wide" label="Açıklama" rows={5} {...field('description')} />
       {!product && (
         <>
-          <FormField id="product-stock" label="Stok adedi" type="number" inputMode="numeric" min="0" step="1" {...field('stock')} />
+          <SizeStockFields groups={sizeGroups} value={sizes} error={errors.sizes} onChange={(next) => { setSizes(next); set('sizes', ''); }} />
           <FormField id="product-image" label="Ürün görseli" type="file" accept={IMAGE_TYPES.join(',')} error={errors.image} hint="JPEG, PNG veya WebP, en fazla 10 MB" onChange={(event) => { setImage(event.target.files?.[0] ?? null); set('image', ''); }} />
         </>
       )}

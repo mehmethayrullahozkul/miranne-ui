@@ -5,8 +5,10 @@ export const ADMIN_SECTIONS = [
   { id: 'orders', label: 'Siparişler' },
   { id: 'products', label: 'Ürünler' },
   { id: 'categories', label: 'Kategoriler' },
+  { id: 'sizes', label: 'Ölçüler' },
   { id: 'home', label: 'Ana sayfa' },
   { id: 'coupons', label: 'Kuponlar' },
+  { id: 'shipping', label: 'Kargo' },
   { id: 'users', label: 'Müşteriler' },
 ] as const;
 

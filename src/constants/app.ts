@@ -1,3 +1,7 @@
+/** Mağazanın renk teması; admin paneli her zaman mavidir. Mavi tema için 'blue' yazın. */
+export const STORE_THEME: StoreTheme = 'pink-purple';
+export type StoreTheme = 'blue' | 'pink-purple';
+
 export const ROUTES = {
   HOME: '/',
   PRODUCTS: '/products',
@@ -7,6 +11,7 @@ export const ROUTES = {
   FORGOT_PASSWORD: '/forgot-password',
   RESET_PASSWORD: '/reset-password',
   RESET_SUCCESS: '/reset-success',
+  VERIFY_EMAIL: '/verify-email',
   CART: '/cart',
   PROFILE: '/profile',
   FAVORITES: '/favorites',
@@ -21,6 +26,22 @@ export const ROUTES = {
 export const APP_CONFIG = {
   toastDurationMs: 5000,
 } as const;
+
+/** E-posta doğrulama kodu: süresi ve yeni kod isteme aralığı backend'deki değerlerle aynıdır. */
+export const EMAIL_CODE = { length: 6, validSeconds: 180, resendAfterSeconds: 60 } as const;
+
+/** Siparişle gönderilen kargo ücreti güncel değil (backend'deki ErrorResponse kodu). */
+export const SHIPPING_COST_CHANGED = 1036;
+/** Misafir siparişinin e-postası kayıtlı bir hesaba ait; sipariş giriş yapılarak verilir (backend'deki ErrorResponse kodu). */
+export const GUEST_EMAIL_HAS_ACCOUNT = 1037;
+
+/** Önceki doğrulama kodunun üzerinden 1 dakika geçmedi; önceki kod hâlâ geçerli (backend'deki ErrorResponse kodu). */
+export const VERIFICATION_CODE_RESEND_TOO_SOON = 1007;
+
+/** Doğrulama kodu hatalı, süresi dolmuş ya da kullanılmış (backend'deki ErrorResponse kodu). */
+export const INVALID_VERIFICATION_CODE = 1006;
+/** Yasal metinlerde güncel kargo ücreti yazısının geleceği yer. */
+export const SHIPPING_TEXT_PLACEHOLDER = '{kargoUcreti}';
 
 /** Ana sayfada gösterilen öne çıkan ürün sayısı. */
 export const FEATURED_LIMIT = 8;

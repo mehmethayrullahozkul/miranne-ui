@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRuntime } from '../context/RuntimeContext';
 import { ApiError } from '../services/httpClient';
+import { distinctProductCount } from '../utils/cart';
 import { useApp } from './useApp';
 
 const COUPON_KEY = 'miranne.coupon';
@@ -34,7 +35,7 @@ export function useCoupon(): CouponState {
     setError('');
     try {
       const categoryIds = [...new Set(cartItems.map((item) => item.product.categoryId))];
-      const result = await services.coupons.validate(code, cartTotal, cartItems.length, categoryIds);
+      const result = await services.coupons.validate(code, cartTotal, distinctProductCount(cartItems), categoryIds);
       if (request !== latest.current) return;
       sessionStorage.setItem(COUPON_KEY, result.code);
       setApplied({ code: result.code, discount: result.discountAmount.amount });

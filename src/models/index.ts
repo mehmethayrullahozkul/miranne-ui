@@ -15,6 +15,20 @@ export interface ProductImage {
   isPrimary: boolean;
 }
 
+/** Ürünün satıldığı ölçü; stok ölçüye göre tutulur. */
+export interface ProductSize {
+  sizeOptionId: string;
+  name: string;
+  /** Kısa açıklama; yoksa boş metin. */
+  description: string;
+  stockQuantity: number;
+}
+
+export interface SizeOption { id: string; name: string; description: string }
+
+/** Birlikte kullanılan ölçüler, ör. "Yüzük ölçüsü": 14, 16, 18. Her ürünün bir grubu vardır. */
+export interface SizeGroup { id: string; name: string; options: SizeOption[] }
+
 export interface Product {
   id: string;
   slug: string;
@@ -32,7 +46,11 @@ export interface Product {
   featured: boolean;
   active: boolean;
   stockStatus: StockStatus;
+  /** Bütün ölçülerin toplam stoğu. */
   stockQuantity: number;
+  sizes: ProductSize[];
+  /** Yalnızca yönetim panelinde dolu gelir. */
+  sizeGroupId?: string;
 }
 
 export interface Category {
@@ -60,6 +78,7 @@ export interface User {
 
 export interface CartItem {
   product: Product;
+  size: ProductSize;
   quantity: number;
 }
 
@@ -88,6 +107,8 @@ export type AddressInput = Omit<Address, 'id'>;
 export interface OrderItem {
   productId: string;
   productName: string;
+  sizeOptionId: string;
+  sizeName: string;
   unitPrice: Money;
   quantity: number;
   subtotal: Money;
@@ -169,6 +190,15 @@ export interface BankTransferDetails {
   iban: string;
 }
 
+export interface ShippingSettings {
+  /** 0 ise kargo ücretsizdir. */
+  fee: number;
+  /** Ürün toplamı bu tutara ulaşınca kargo ücretsiz olur; 0 ise sınır yoktur. */
+  freeThreshold: number;
+  /** Mağazada gösterilen kargo yazısı; boşsa yazı ücret ve sınırdan oluşturulur. */
+  notice: string;
+}
+
 /** Mağazanın herkese açık iletişim ve şirket bilgileri. */
 export interface StoreInfo {
   email: string;
@@ -238,7 +268,7 @@ export interface DashboardStats {
   todayRevenue: Money;
   weekRevenue: Money;
   monthRevenue: Money;
-  lowStockAlerts: Array<{ productId: string; productName: string; quantity: number }>;
+  lowStockAlerts: Array<{ productId: string; productName: string; sizeName: string; quantity: number }>;
 }
 
 export type IconName = 'menu' | 'search' | 'user' | 'bag' | 'sort' | 'filter' | 'close' | 'back' | 'minus' | 'plus' | 'check' | 'chevron' | 'heart';
@@ -274,6 +304,7 @@ export interface AppBootstrap {
   subcategories: Category[];
   menuItems: MenuItem[];
   content: AppContent;
+  shipping: ShippingSettings;
 }
 
 export interface RegisterPayload {

@@ -1,39 +1,41 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
+import { PrimaryButton } from '../../components/PrimaryButton';
 import { useRuntime } from '../../context/RuntimeContext';
 import { useToast } from '../../context/ToastContext';
-import type { Product } from '../../models';
+import type { Product, SizeGroup } from '../../models';
 import { STOCK_STATUS_LABELS, stockStatusFor } from '../../utils/stock';
 import { errorText } from './adminHooks';
-import { stockRule } from './adminRules';
+import { sizeStockError, SizeStockFields, sizeStockOf, toSizesInput, totalStock } from './SizeStockFields';
 
-export function StockEditor({ product, onSaved }: { product: Product; onSaved: () => Promise<void> }) {
+export function StockState({ product: { stockStatus } }: { product: Product }) {
+  return <span className={`stock-state ${stockStatus === 'IN_STOCK' ? '' : 'low'}`}>{STOCK_STATUS_LABELS[stockStatus]}</span>;
+}
+
+export function StockEditor({ product, groups, onSaved }: { product: Product; groups: SizeGroup[]; onSaved: () => Promise<void> }) {
   const { services } = useRuntime();
   const showToast = useToast();
-  const [value, setValue] = useState(String(product.stockQuantity));
+  const [value, setValue] = useState(() => sizeStockOf(product));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  useEffect(() => setValue(String(product.stockQuantity)), [product.stockQuantity]);
 
-  const changed = value !== String(product.stockQuantity);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const problem = stockRule(value) ?? '';
+    const problem = sizeStockError(value) ?? '';
     setError(problem);
-    if (problem || !changed) return;
-    const quantity = Number(value);
+    if (problem) return;
+    const sizes = toSizesInput(value);
     setSaving(true);
-    try { await services.admin.updateStock(product.id, quantity, stockStatusFor(quantity, product.stockStatus)); await onSaved(); showToast('Stok kaydedildi'); }
+    try { await services.admin.updateStock(product.id, sizes, stockStatusFor(totalStock(sizes), product.stockStatus)); await onSaved(); showToast('Ölçüler ve stok kaydedildi'); }
     catch (caught) { setError(errorText(caught)); }
     finally { setSaving(false); }
   };
 
   return (
     <form className="stock-editor" noValidate onSubmit={(event) => void submit(event)}>
-      <input type="number" inputMode="numeric" min="0" step="1" aria-label={`${product.name} stok adedi`} aria-invalid={Boolean(error)} value={value} onChange={(event) => { setValue(event.target.value); setError(''); }} />
-      {changed
-        ? <button className="text-link" disabled={saving}>{saving ? 'Kaydediliyor' : 'Kaydet'}</button>
-        : <span className={`stock-state ${product.stockStatus === 'IN_STOCK' ? '' : 'low'}`}>{STOCK_STATUS_LABELS[product.stockStatus]}</span>}
-      {error && <small className="field-error" role="alert">{error}</small>}
+      <p>Toplam {product.stockQuantity} adet <StockState product={product} /></p>
+      <SizeStockFields groups={groups} value={value} error={error} onChange={(next) => { setValue(next); setError(''); }} />
+      <p className="admin-note">Satıştan kalkan ölçü müşteri sepetlerinden de çıkar.</p>
+      <PrimaryButton fullWidth={false} disabled={saving}>{saving ? 'Kaydediliyor' : 'Stoğu kaydet'}</PrimaryButton>
     </form>
   );
 }

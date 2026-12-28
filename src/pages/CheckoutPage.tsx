@@ -1,18 +1,22 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { BankTransferCard } from '../components/BankTransferCard';
 import { CheckoutSummary } from '../components/CheckoutSummary';
+import { EmailCodeDialog } from '../components/EmailCodeDialog';
+import { isCompleteCode } from '../components/EmailCodeField';
 import { EmptyState } from '../components/EmptyState';
 import { CheckboxField, FormField, PhoneField } from '../components/FormField';
 import { Icon } from '../components/Icon';
 import { PageTitle } from '../components/PageTitle';
 import { PrimaryButton } from '../components/PrimaryButton';
-import { ROUTES } from '../constants/app';
+import { GUEST_EMAIL_HAS_ACCOUNT, INVALID_VERIFICATION_CODE, ROUTES, SHIPPING_COST_CHANGED, VERIFICATION_CODE_RESEND_TOO_SOON } from '../constants/app';
 import { EMPTY_CHECKOUT_PREFERENCES, EMPTY_GUEST_CHECKOUT } from '../constants/checkout';
 import { useRuntime } from '../context/RuntimeContext';
 import { useApp } from '../hooks/useApp';
 import { useCoupon } from '../hooks/useCoupon';
 import type { Address, CheckoutPreferences, GuestCheckoutDetails, Order } from '../models';
+import { ApiError } from '../services/httpClient';
 import { formatCurrency } from '../utils/formatters';
+import { shippingCost } from '../utils/shipping';
 import { guestCheckoutRules, hasErrors, validate, type FieldErrors } from '../utils/validation';
 
 type Copy = Record<string, string>;
@@ -28,7 +32,7 @@ const guestFields: Array<{ key: keyof GuestCheckoutDetails; label: string; type?
 
 export function CheckoutPage() {
   const { services } = useRuntime();
-  const { data, user, cartItems, clearCart, loginUser, navigate } = useApp();
+  const { data, user, cartItems, cartTotal, clearCart, refreshPrices, loginUser, navigate } = useApp();
   const coupon = useCoupon();
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [addressId, setAddressId] = useState('');
@@ -37,8 +41,14 @@ export function CheckoutPage() {
   const [order, setOrder] = useState<Order | null>(null);
   const [orderMode, setOrderMode] = useState<OrderMode | null>(null);
   const [error, setError] = useState('');
+  const [loginRequired, setLoginRequired] = useState(false);
   const [guestErrors, setGuestErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
+  /** Misafire kodun gönderildiği adres ve an; adres değişirse kod adımı kapanır. */
+  const [guestCode, setGuestCode] = useState<{ email: string; sentAt: number } | null>(null);
+  const [code, setCode] = useState('');
+  const [codeError, setCodeError] = useState('');
+  const [codeDialogOpen, setCodeDialogOpen] = useState(false);
   const copy = data?.content.checkout;
 
   useEffect(() => {
@@ -49,12 +59,32 @@ export function CheckoutPage() {
     }).catch((caught) => setError(caught instanceof Error ? caught.message : 'Adresler yüklenemedi.'));
   }, [services.profile, user]);
 
-  if (!copy) return null;
+  if (!data || !copy) return null;
 
   const signInAtCheckout = async () => {
     setSubmitting(true); setError('');
     try { await loginUser(ROUTES.CHECKOUT); }
     catch (caught) { setError(caught instanceof Error ? caught.message : copy.loginError); setSubmitting(false); }
+  };
+
+  const guestEmail = guest.email.trim();
+  const codeSent = !user && guestCode?.email === guestEmail;
+
+  const sendGuestCode = async () => {
+    setSubmitting(true); setError(''); setLoginRequired(false); setCodeError('');
+    try {
+      await services.orders.sendGuestVerificationCode(guestEmail);
+      setGuestCode({ email: guestEmail, sentAt: Date.now() }); setCode('');
+      setCodeDialogOpen(true);
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : copy.orderError;
+      if (caught instanceof ApiError && caught.code === VERIFICATION_CODE_RESEND_TOO_SOON) {
+        // Önceki kod hâlâ geçerli; pencere açılsın, hata orada görünsün.
+        if (!codeSent) setGuestCode({ email: guestEmail, sentAt: Date.now() });
+        setCodeError(message); setCodeDialogOpen(true);
+      } else if (codeDialogOpen) setCodeError(message);
+      else { setError(message); setLoginRequired(caught instanceof ApiError && caught.code === GUEST_EMAIL_HAS_ACCOUNT); }
+    } finally { setSubmitting(false); }
   };
 
   const createOrder = async (event: FormEvent) => {
@@ -68,18 +98,31 @@ export function CheckoutPage() {
         window.requestAnimationFrame(() => document.querySelector<HTMLElement>('.checkout-main-column [aria-invalid="true"]')?.focus());
         return;
       }
+      if (codeSent) setCodeDialogOpen(true);
+      else await sendGuestCode();
+      return;
     }
-    setSubmitting(true); setError('');
+    await placeOrder();
+  };
+
+  const confirmCodeAndOrder = async () => {
+    if (!isCompleteCode(code)) { setCodeError(data.content.auth.invalidCode); return; }
+    setCodeError('');
+    await placeOrder();
+  };
+
+  const placeOrder = async () => {
+    setSubmitting(true); setError(''); setLoginRequired(false);
     try {
-      const common = { couponCode: coupon.applied?.code, giftWrapping: preferences.giftWrapping, giftNote: preferences.giftNote || undefined, notes: preferences.notes || undefined };
+      const common = { shippingCost: shippingCost(data.shipping, cartTotal), couponCode: coupon.applied?.code, giftWrapping: preferences.giftWrapping, giftNote: preferences.giftNote || undefined, notes: preferences.notes || undefined };
       const mode: OrderMode = user ? 'member' : 'guest';
       const result = user
         ? { order: await services.orders.create({ shippingAddressId: addressId, billingAddressId: addressId, ...common }), checkoutToken: '' }
         : await services.orders.createGuest({
-          firstName: guest.firstName, lastName: guest.lastName, email: guest.email, phone: guest.phone,
+          firstName: guest.firstName, lastName: guest.lastName, email: guestEmail, emailVerificationCode: code, phone: guest.phone,
           shippingAddress: { title: guest.title, fullName: `${guest.firstName} ${guest.lastName}`.trim(), phone: guest.phone, city: guest.city, district: guest.district, neighborhood: guest.neighborhood, addressLine: guest.addressLine, postalCode: guest.postalCode },
           billingAddress: { type: 'SAME_AS_SHIPPING' },
-          items: cartItems.map((item) => ({ productId: item.product.id, quantity: item.quantity })),
+          items: cartItems.map((item) => ({ productId: item.product.id, sizeOptionId: item.size.sizeOptionId, quantity: item.quantity })),
           ...common,
         });
       const created = result.order;
@@ -88,8 +131,14 @@ export function CheckoutPage() {
       if (result.checkoutToken) sessionStorage.setItem(`miranne.checkout-token.${created.orderNumber}`, result.checkoutToken);
       coupon.remove();
       await clearCart();
-    } catch (caught) { setError(caught instanceof Error ? caught.message : copy.orderError); }
-    finally { setSubmitting(false); }
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : copy.orderError;
+      if (caught instanceof ApiError && caught.code === INVALID_VERIFICATION_CODE) { setCodeError(message); return; }
+      setCodeDialogOpen(false);
+      setError(message);
+      setLoginRequired(caught instanceof ApiError && caught.code === GUEST_EMAIL_HAS_ACCOUNT);
+      if (caught instanceof ApiError && caught.code === SHIPPING_COST_CHANGED) await refreshPrices().catch(() => undefined);
+    } finally { setSubmitting(false); }
   };
 
   if (order && orderMode) return <OrderSuccess order={order} mode={orderMode} copy={copy} onNavigate={navigate} />;
@@ -104,8 +153,9 @@ export function CheckoutPage() {
           <DeliverySection copy={copy} member={Boolean(user)} addresses={addresses} addressId={addressId} guest={guest} guestErrors={guestErrors} onAddressChange={setAddressId} onGuestChange={(key, value) => { setGuest((current) => ({ ...current, [key]: value })); setGuestErrors((current) => ({ ...current, [key]: undefined })); }} onManageAddresses={() => navigate(ROUTES.ADDRESSES)} />
           <PreferencesSection copy={copy} preferences={preferences} onChange={setPreferences} />
         </section>
-        <CheckoutSummary coupon={coupon} error={error} submitting={submitting} disabled={submitting || coupon.checking || (Boolean(user) && !addressId)} />
+        <CheckoutSummary coupon={coupon} error={error} submitting={submitting} disabled={submitting || coupon.checking || (Boolean(user) && !addressId)} onLogin={loginRequired ? () => void signInAtCheckout() : undefined} />
       </form>
+      {codeDialogOpen && codeSent && guestCode && <EmailCodeDialog title={copy.guestCodeTitle} hint={copy.guestCodeHint} confirmLabel={submitting ? copy.creatingOrder : copy.confirmCodeAndOrder} email={guestEmail} sentAt={guestCode.sentAt} code={code} error={codeError} submitting={submitting} onCodeChange={(value) => { setCode(value); setCodeError(''); }} onResend={() => void sendGuestCode()} onConfirm={() => void confirmCodeAndOrder()} onClose={() => setCodeDialogOpen(false)} />}
     </main>
   );
 }

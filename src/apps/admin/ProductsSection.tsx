@@ -5,7 +5,7 @@ import { formatCurrency } from '../../utils/formatters';
 import { useLoad } from './adminHooks';
 import { adminHref, openAdmin, pageOf, type AdminRoute } from './adminRoute';
 import { AdminHeader, FilterSelect, Loaded, PagedList, SearchBox } from './adminUi';
-import { StockEditor } from './StockEditor';
+import { StockState } from './StockEditor';
 
 const STATES: Array<[string, string]> = [['', 'Tüm ürünler'], ['acik', 'Satışta'], ['kapali', 'Satıştan kaldırılmış']];
 const ACTIVE: Record<string, boolean | undefined> = { acik: true, kapali: false };
@@ -33,7 +33,7 @@ export function ProductsSection({ route }: { route: AdminRoute }) {
                   <tr key={product.id}>
                     <td><div className="product-cell"><img src={product.imageUrl} alt="" loading="lazy" /><span><a className="row-link" href={adminHref('products', product.id)}>{product.name}</a><small>{product.sku}</small></span></div></td>
                     <td data-label="Fiyat" className="number"><b>{formatCurrency(product.price)}</b>{product.originalPrice && <small><del>{formatCurrency(product.originalPrice)}</del></small>}</td>
-                    <td data-label="Stok"><StockEditor product={product} onSaved={state.reload} /></td>
+                    <td data-label="Stok"><b>{product.stockQuantity}</b> <StockState product={product} /><small>{product.sizes.map((size) => `${size.name}: ${size.stockQuantity}`).join(', ')}</small></td>
                     <td data-label="Satış"><Badge tone={product.active ? 'success' : undefined}>{product.active ? 'Satışta' : 'Kaldırıldı'}</Badge>{product.featured && <small>Öne çıkan</small>}</td>
                   </tr>
                 ))}

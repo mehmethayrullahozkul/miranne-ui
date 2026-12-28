@@ -1,33 +1,38 @@
 import type { CouponState } from '../hooks/useCoupon';
 import { useApp } from '../hooks/useApp';
+import { cartItemKey } from '../utils/cart';
 import { formatCurrency } from '../utils/formatters';
+import { shippingCost } from '../utils/shipping';
 import { CouponField } from './CouponField';
 import { OrderTotals } from './OrderTotals';
 import { PrimaryButton } from './PrimaryButton';
 
-interface CheckoutSummaryProps { coupon: CouponState; error: string; submitting: boolean; disabled: boolean }
+/** `onLogin`: hata ancak giriş yapılarak çözülüyorsa verilir; hatanın altında giriş düğmesi gösterilir. */
+interface CheckoutSummaryProps { coupon: CouponState; error: string; submitting: boolean; disabled: boolean; onLogin?: () => void }
 
-export function CheckoutSummary({ coupon, error, submitting, disabled }: CheckoutSummaryProps) {
+export function CheckoutSummary({ coupon, error, submitting, disabled, onLogin }: CheckoutSummaryProps) {
   const { data, cartItems, cartTotal } = useApp();
   if (!data) return null;
   const { checkout: copy, cart } = data.content;
   const discount = coupon.applied?.discount ?? 0;
+  const shipping = shippingCost(data.shipping, cartTotal);
   return (
     <aside className="checkout-summary">
       <h2>{copy.summaryTitle}</h2>
       <ul className="checkout-items">
-        {cartItems.map(({ product, quantity }) => (
-          <li key={product.id}>
+        {cartItems.map(({ product, size, quantity }) => (
+          <li key={cartItemKey({ product, size })}>
             <img src={product.imageUrl} alt="" />
-            <span>{product.name}<small>{quantity} {cart.quantity}</small></span>
+            <span>{product.name}<small>{cart.size}: {size.name}, {quantity} {cart.quantity}</small></span>
             <b>{formatCurrency(product.price * quantity)}</b>
           </li>
         ))}
       </ul>
       <CouponField coupon={coupon} />
-      <OrderTotals subtotal={cartTotal} discount={discount} couponCode={coupon.applied?.code} total={cartTotal - discount} />
+      <OrderTotals subtotal={cartTotal} discount={discount} couponCode={coupon.applied?.code} shippingCost={shipping} total={cartTotal - discount + shipping} />
       <p className="checkout-payment-note">{copy.paymentNote}</p>
       {error && <p className="page-error" role="alert">{error}</p>}
+      {onLogin && <PrimaryButton type="button" variant="secondary" onClick={onLogin}>{copy.loginAction}</PrimaryButton>}
       <PrimaryButton disabled={disabled}>{submitting ? copy.creatingOrder : copy.createOrder}</PrimaryButton>
     </aside>
   );

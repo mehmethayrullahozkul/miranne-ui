@@ -21,8 +21,8 @@ export function OrderCard({ order, detailed = false }: { order: Order; detailed?
       {!detailed && orderSteps(order).map(({ status, note }) => note && NOTE_LABELS[status] && <p key={status} className="order-note"><b>{NOTE_LABELS[status]}:</b> {note}</p>)}
       {order.cargoTrackingLink && <a href={order.cargoTrackingLink} target="_blank" rel="noreferrer">{order.cargoCompany ?? 'Kargo'} ile gönderiyi takip et</a>}
       {order.status === ORDER_STATUS.PENDING_APPROVAL && <BankTransferCard orderNumber={order.orderNumber} amount={order.totalAmount.amount} />}
-      <ul>{order.items.map((item) => <li key={item.productId}><span>{item.productName} × {item.quantity}</span><b>{formatCurrency(item.subtotal.amount)}</b></li>)}</ul>
-      <OrderTotals subtotal={order.subtotal.amount} discount={order.discountAmount.amount} couponCode={order.couponCode} total={order.totalAmount.amount} />
+      <ul>{order.items.map((item) => <li key={`${item.productId}/${item.sizeOptionId}`}><span>{item.productName}, {item.sizeName} × {item.quantity}</span><b>{formatCurrency(item.subtotal.amount)}</b></li>)}</ul>
+      <OrderTotals subtotal={order.subtotal.amount} discount={order.discountAmount.amount} couponCode={order.couponCode} shippingCost={order.shippingCost.amount} total={order.totalAmount.amount} />
     </article>
   );
 }

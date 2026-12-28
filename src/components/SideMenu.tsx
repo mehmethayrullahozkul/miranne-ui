@@ -7,7 +7,7 @@ export function SideMenu() {
   if (!data) return null;
 
   return (
-    <div className={`drawer-layer ${drawerOpen ? 'is-open' : ''}`} aria-hidden={!drawerOpen}>
+    <div className={`drawer-layer ${drawerOpen ? 'is-open' : ''}`} inert={!drawerOpen}>
       <button className="drawer-scrim" aria-label={data.content.common.close} onClick={() => setDrawerOpen(false)} />
       <aside className="drawer" aria-label={data.content.header.menu}>
         <div className="drawer-brand-row">

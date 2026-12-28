@@ -1,6 +1,6 @@
 import type { RuntimeEnvironment } from '../config/runtimeConfig';
 import type {
-  Address, AddressInput, AdminOrder, BankTransferDetails, Cart, Category, Coupon, CouponAssignment, CouponCondition, CustomerCoupon, DashboardStats, LegalDocument, Order, PageResult, Product, RegisterPayload, StoreInfo, User,
+  Address, AddressInput, AdminOrder, BankTransferDetails, Cart, Category, Coupon, CouponAssignment, CouponCondition, CustomerCoupon, DashboardStats, LegalDocument, Order, PageResult, Product, RegisterPayload, ShippingSettings, SizeGroup, StoreInfo, User,
 } from '../models';
 
 export interface ProductQuery { keyword?: string; categoryId?: string; minPrice?: string; maxPrice?: string; inStock?: boolean; onSale?: boolean; featured?: boolean; sort?: 'RECOMMENDED' | 'NEWEST' | 'PRICE_ASC' | 'PRICE_DESC'; page?: number; size?: number }
@@ -8,11 +8,16 @@ export interface AdminProductQuery { keyword?: string; active?: boolean; feature
 export interface UserQuery { keyword?: string; role?: 'CUSTOMER' | 'ADMIN'; enabled?: boolean; page?: number; size?: number }
 export interface OrderQuery { keyword?: string; status?: string; page?: number; size?: number }
 export interface CouponQuery { keyword?: string; page?: number; size?: number }
-export interface OrderInput { shippingAddressId: string; billingAddressId: string; couponCode?: string; giftWrapping?: boolean; giftNote?: string; notes?: string }
-export interface GuestOrderInput { firstName: string; lastName: string; email: string; phone: string; shippingAddress: Omit<AddressInput, 'isDefault'>; billingAddress: { type: 'SAME_AS_SHIPPING' } | { type: 'CUSTOM'; address: Omit<AddressInput, 'isDefault'> }; items: Array<{ productId: string; quantity: number }>; couponCode?: string; giftWrapping?: boolean; giftNote?: string; notes?: string }
+/** `shippingCost`: müşterinin gördüğü kargo ücreti; güncel değilse sipariş SHIPPING_COST_CHANGED hatasıyla reddedilir. */
+export interface OrderInput { shippingAddressId: string; billingAddressId: string; shippingCost: number; couponCode?: string; giftWrapping?: boolean; giftNote?: string; notes?: string }
+/** `emailVerificationCode`: orders.sendGuestVerificationCode ile e-postaya gönderilen 6 haneli kod. */
+export interface GuestOrderInput { firstName: string; lastName: string; email: string; emailVerificationCode: string; phone: string; shippingAddress: Omit<AddressInput, 'isDefault'>; billingAddress: { type: 'SAME_AS_SHIPPING' } | { type: 'CUSTOM'; address: Omit<AddressInput, 'isDefault'> }; items: Array<{ productId: string; sizeOptionId: string; quantity: number }>; shippingCost: number; couponCode?: string; giftWrapping?: boolean; giftNote?: string; notes?: string }
 export interface GuestOrderResult { order: Order; checkoutToken: string; checkoutTokenExpiresAt: string }
 export interface GuestOrderProof { checkoutToken?: string; email?: string }
 export interface ProductInput { name: string; description?: string; sku: string; price: number; discountPercentage?: number; categoryId: string; active?: boolean; featured?: boolean; image?: File }
+/** Ürünün ölçü grubu ve satıldığı ölçülerin stoğu (ölçü ID'sine göre). */
+export interface ProductSizesInput { sizeGroupId: string; stockBySize: Record<string, number> }
+export interface SizeGroupInput { name: string; options: Array<{ id?: string; name: string; description: string }> }
 export interface CategoryInput { name: string; parentId?: string; image?: File; displayOrder?: number; active?: boolean }
 export interface CouponInput { code: string; description?: string; discountType: 'PERCENTAGE' | 'FIXED_AMOUNT'; discountValue: number; maxDiscountAmount?: number; validFrom?: string; validUntil?: string; maxUsage?: number; maxUsagePerUser?: number; conditions?: CouponCondition[]; assignmentType: 'ALL_USERS' | 'SPECIFIC_USERS'; visibleToCustomers: boolean; active?: boolean }
 
@@ -20,19 +25,29 @@ export interface MiranneServices {
   readonly environment: RuntimeEnvironment;
   readonly auth: {
     isAuthenticated(): boolean;
+    /** Oturum bittiğinde ve yenilenemediğinde çağrılır; dönen fonksiyon dinlemeyi bırakır. */
+    onSessionExpired(listener: () => void): () => void;
     beginLogin(returnTo?: string): Promise<void>;
     completeLoginCallback(): Promise<User>;
     logout(): Promise<void>;
     register(payload: RegisterPayload): Promise<User>;
     forgotPassword(email: string): Promise<void>;
     resetPassword(token: string, newPassword: string): Promise<void>;
+    /** Doğrulama bekleyen hesabın e-postasına yeni kod gönderir; böyle bir hesap yoksa da hata vermez. */
+    sendVerificationCode(email: string): Promise<void>;
+    /** Hesabın e-postasını doğrular; bundan sonra hesapla giriş yapılabilir. */
+    verifyEmail(email: string, code: string): Promise<void>;
     getProfile(): Promise<User>;
     updateProfile(payload: Pick<User, 'firstName' | 'lastName' | 'phone'>): Promise<User>;
     changePassword(currentPassword: string, newPassword: string): Promise<void>;
   };
   readonly catalog: {
+    /** Açılışta kategorileri, kargo ücretini ve açılan ürünün verisini sayfa çizilmeden ister; ilk okumalar bu yanıtları kullanır. */
+    startLoading(productId: string | null): void;
     getProducts(query?: ProductQuery): Promise<PageResult<Product>>;
     getProduct(slug: string): Promise<Product>;
+    /** Daha önce yüklenmiş ürün; fiyatı ve stoğu eskimiş olabilir. */
+    getLoadedProduct(slug: string): Product | undefined;
     /** Satışta olmayan ürünler dönmez. */
     getProductsByIds(ids: string[]): Promise<Product[]>;
     getSimilarProducts(id: string): Promise<Product[]>;
@@ -41,9 +56,9 @@ export interface MiranneServices {
   };
   readonly cart: {
     get(): Promise<Cart>;
-    add(productId: string, quantity: number): Promise<Cart>;
-    update(productId: string, quantity: number): Promise<Cart>;
-    remove(productId: string): Promise<Cart>;
+    add(productId: string, sizeOptionId: string, quantity: number): Promise<Cart>;
+    update(productId: string, sizeOptionId: string, quantity: number): Promise<Cart>;
+    remove(productId: string, sizeOptionId: string): Promise<Cart>;
     clear(): Promise<void>;
   };
   readonly profile: {
@@ -63,9 +78,12 @@ export interface MiranneServices {
   readonly orders: {
     list(page?: number, size?: number): Promise<PageResult<Order>>;
     create(input: OrderInput): Promise<Order>;
+    /** Kayıtlı hesabı olmayan e-postaya misafir siparişi için kod gönderir. */
+    sendGuestVerificationCode(email: string): Promise<void>;
     createGuest(input: GuestOrderInput): Promise<GuestOrderResult>;
     track(orderNumber: string, proof?: GuestOrderProof): Promise<Order>;
     getBankTransfer(): Promise<BankTransferDetails>;
+    getShippingSettings(): Promise<ShippingSettings>;
   };
   readonly store: {
     getInfo(): Promise<StoreInfo>;
@@ -83,16 +101,21 @@ export interface MiranneServices {
     /** Satıştan kaldırılan ürünler de döner. */
     searchProducts(query?: AdminProductQuery): Promise<PageResult<Product>>;
     getProduct(id: string): Promise<Product>;
-    createProduct(input: ProductInput): Promise<Product>;
+    createProduct(input: ProductInput & ProductSizesInput): Promise<Product>;
     updateProduct(id: string, input: ProductInput): Promise<Product>;
     deleteProduct(id: string): Promise<void>;
     setProductFeatured(id: string, featured: boolean): Promise<void>;
-    updateStock(id: string, quantity: number, status: string): Promise<Product>;
+    updateStock(id: string, sizes: ProductSizesInput, status: string): Promise<Product>;
     uploadProductImage(id: string, file: File, altText?: string): Promise<Product>;
     deleteProductImage(id: string, imageId: string): Promise<void>;
     setPrimaryImage(id: string, imageId: string): Promise<Product>;
     reorderImages(id: string, imageIds: string[]): Promise<Product>;
     /** Kapalı olanlar dahil ana kategoriler; her birinin ardından alt kategorileri. */
+    getSizeGroups(): Promise<SizeGroup[]>;
+    createSizeGroup(input: SizeGroupInput): Promise<unknown>;
+    /** Gönderilmeyen seçenekler silinir. */
+    updateSizeGroup(id: string, input: SizeGroupInput): Promise<unknown>;
+    deleteSizeGroup(id: string): Promise<void>;
     getCategories(): Promise<Category[]>;
     setCategoryFeatured(id: string, featured: boolean): Promise<void>;
     /** `image` zorunludur. */
@@ -109,6 +132,7 @@ export interface MiranneServices {
     retryOrderEmail(id: string): Promise<AdminOrder>;
     /** Müşteriye e-posta dışında ulaşıldığını kaydeder. */
     confirmOrderEmail(id: string, note: string): Promise<AdminOrder>;
+    updateShippingSettings(settings: ShippingSettings): Promise<ShippingSettings>;
     searchCoupons(query?: CouponQuery): Promise<PageResult<Coupon>>;
     createCoupon(input: CouponInput): Promise<Coupon>;
     updateCoupon(id: string, input: CouponInput): Promise<Coupon>;

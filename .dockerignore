@@ -1,0 +1,10 @@
+node_modules
+dist
+.vite-cache
+.git
+.idea
+.claude-flow
+artifacts
+docs
+*.tsbuildinfo
+.env*

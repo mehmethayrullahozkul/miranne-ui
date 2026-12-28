@@ -16,6 +16,8 @@ import { OrderDetail } from './OrderDetail';
 import { OrdersSection } from './OrdersSection';
 import { ProductEditor } from './ProductEditor';
 import { ProductsSection } from './ProductsSection';
+import { ShippingSection } from './ShippingSection';
+import { SizesSection } from './SizesSection';
 import { UsersSection } from './UsersSection';
 import './admin.css';
 
@@ -54,6 +56,11 @@ export default function AdminApp() {
       .catch((caught: unknown) => setError(errorText(caught, 'Giriş tamamlanamadı.')))
       .finally(() => setLoading(false));
   }, [completeLogin, restoreSession]);
+
+  useEffect(() => services.auth.onSessionExpired(() => {
+    setUser(null);
+    setError('Oturum süreniz doldu. Lütfen tekrar giriş yapın.');
+  }), [services.auth]);
 
   const login = async () => {
     setLoading(true); setError('');
@@ -109,7 +116,9 @@ function Section({ route }: { route: AdminRoute }) {
     case 'products': return id ? <ProductEditor id={id} /> : <ProductsSection route={route} />;
     case 'coupons': return id ? <CouponEditor id={id} /> : <CouponsSection route={route} />;
     case 'categories': return <CategoriesSection />;
+    case 'sizes': return <SizesSection />;
     case 'home': return <HomeSection />;
+    case 'shipping': return <ShippingSection />;
     case 'users': return <UsersSection route={route} />;
     default: return <DashboardSection />;
   }
