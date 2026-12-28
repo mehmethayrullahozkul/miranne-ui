@@ -2,9 +2,6 @@ import { defineConfig, type HtmlTagDescriptor, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
 const backendProxy = {
-  '/api': { target: 'http://localhost:8080', changeOrigin: true },
-  '/oauth2': { target: 'http://localhost:8080', changeOrigin: true },
-  '/.well-known': { target: 'http://localhost:8080', changeOrigin: true },
   '/files': { target: 'http://localhost:8080', changeOrigin: true },
 };
 

@@ -179,13 +179,13 @@ export function createHttpServices(environment: RuntimeEnvironment): MiranneServ
         const verifier = randomUrlSafe(); const state = randomUrlSafe(24); const challenge = await createPkceChallenge(verifier);
         authSession.setPkce({ verifier, state, returnTo });
         const query = queryString({ response_type: 'code', client_id: oauth.clientId, redirect_uri: client.redirectUri(), scope: oauth.scopes.join(' '), state, code_challenge: challenge, code_challenge_method: 'S256' });
-        window.location.assign(`${environment.config.api.baseUrl}/oauth2/authorize${query}`);
+        window.location.assign(`${environment.apiBaseUrl}/oauth2/authorize${query}`);
       },
       async completeLoginCallback() {
         const params = new URLSearchParams(window.location.search); const code = params.get('code'); const state = params.get('state'); const pkce = authSession.takePkce();
         if (!code || !state || !pkce || pkce.state !== state) throw new Error('OAuth callback doğrulaması başarısız.');
         const body = new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: client.redirectUri(), client_id: oauth.clientId, code_verifier: pkce.verifier });
-        const response = await fetch(`${environment.config.api.baseUrl}/oauth2/token`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body });
+        const response = await fetch(`${environment.apiBaseUrl}/oauth2/token`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body });
         if (!response.ok) throw new Error('Oturum tokenı alınamadı.');
         client.storeOAuthToken(await response.json() as Record<string, string | number>);
         sessionStorage.setItem('miranne.auth.returnTo', pkce.returnTo);
@@ -195,7 +195,7 @@ export function createHttpServices(environment: RuntimeEnvironment): MiranneServ
         const token = authSession.getTokens()?.refreshToken;
         if (token) {
           const body = new URLSearchParams({ token, token_type_hint: 'refresh_token', client_id: oauth.clientId });
-          await fetch(`${environment.config.api.baseUrl}/oauth2/revoke`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body }).catch(() => undefined);
+          await fetch(`${environment.apiBaseUrl}/oauth2/revoke`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body }).catch(() => undefined);
         }
         authSession.clearTokens();
       },

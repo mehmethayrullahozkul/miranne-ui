@@ -16,7 +16,7 @@ RUN npm run build
 FROM caddy:2.11-alpine
 # Taban imaj yeniden yayımlanana kadar çıkan Alpine güvenlik yamaları.
 RUN apk upgrade --no-cache
-# SITE_ADDRESS verilmezse yalnızca HTTP (:80) dinlenir.
-ENV SITE_ADDRESS=:80
+# Verilmezse yalnızca HTTP dinlenir: arayüz :80, API :8080.
+ENV SITE_ADDRESS=:80 API_ADDRESS=:8080
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /src/dist /srv

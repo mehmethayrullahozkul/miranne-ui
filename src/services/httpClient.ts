@@ -27,7 +27,7 @@ export class HttpClient {
       if (token) headers.set('Authorization', `Bearer ${token}`);
     }
     try {
-      const response = await fetch(`${this.environment.config.api.baseUrl}${path}`, { ...options, headers, signal: controller.signal });
+      const response = await fetch(`${this.environment.apiBaseUrl}${path}`, { ...options, headers, signal: controller.signal });
       if (response.status === 401 && options.authenticated !== false) {
         if (token && options.retry !== false && await this.refresh(token)) return this.request<T>(path, { ...options, retry: false });
         this.sessionExpiredListener?.();
@@ -70,7 +70,7 @@ export class HttpClient {
     if (!refreshToken) { authSession.clearTokens(); return false; }
     const oauth = this.environment.config.oauth[this.environment.shell];
     const body = new URLSearchParams({ grant_type: 'refresh_token', client_id: oauth.clientId, refresh_token: refreshToken });
-    const response = await fetch(`${this.environment.config.api.baseUrl}/oauth2/token`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body });
+    const response = await fetch(`${this.environment.apiBaseUrl}/oauth2/token`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body });
     if (response.status === 400 || response.status === 401) { authSession.clearTokens(); return false; }
     if (!response.ok) throw new ApiError('Oturum yenilenemedi, lütfen tekrar deneyin.', response.status);
     const token = await response.json() as Record<string, string | number>;

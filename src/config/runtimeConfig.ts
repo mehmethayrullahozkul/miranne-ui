@@ -9,13 +9,15 @@ interface OAuthClientConfig {
 export interface RuntimeConfig {
   brandName: string;
   hosts: Record<AppShell, string[]>;
-  api: { baseUrl: string; timeoutMs: number };
+  /** baseUrls: tarayıcıdaki alan adı (portsuz) -> backend adresi. */
+  api: { baseUrls: Record<string, string>; timeoutMs: number };
   oauth: Record<AppShell, OAuthClientConfig>;
 }
 
 export interface RuntimeEnvironment {
   config: RuntimeConfig;
   shell: AppShell;
+  apiBaseUrl: string;
 }
 
 declare global {
@@ -31,7 +33,7 @@ function validateConfig(value: unknown): RuntimeConfig {
   if (!config || typeof config !== 'object'
     || typeof config.brandName !== 'string'
     || !config.hosts || !isStringArray(config.hosts.storefront) || !isStringArray(config.hosts.admin)
-    || !config.api || typeof config.api.baseUrl !== 'string' || typeof config.api.timeoutMs !== 'number'
+    || !config.api || !config.api.baseUrls || !isStringArray(Object.values(config.api.baseUrls)) || typeof config.api.timeoutMs !== 'number'
     || !config.oauth?.storefront || !config.oauth.admin
     || !isStringArray(config.oauth.storefront.scopes) || !isStringArray(config.oauth.admin.scopes)) {
     throw new Error('app-config.json geçerli bir Miranne yapılandırması değil.');
@@ -47,11 +49,18 @@ function resolveShell(config: RuntimeConfig): AppShell {
   return match;
 }
 
+function resolveApiBaseUrl(config: RuntimeConfig): string {
+  const { hostname } = window.location;
+  const baseUrl = config.api.baseUrls[hostname];
+  if (!baseUrl) throw new Error(`API adresi tanımsız: ${hostname}`);
+  return baseUrl;
+}
+
 export async function loadRuntimeEnvironment(): Promise<RuntimeEnvironment> {
   const response = await window.appConfigRequest;
   if (!response.ok) throw new Error('Uygulama yapılandırması yüklenemedi.');
   const config = validateConfig(await response.json());
-  return { config, shell: resolveShell(config) };
+  return { config, shell: resolveShell(config), apiBaseUrl: resolveApiBaseUrl(config) };
 }
 
 export function oauthRedirectUri(environment: RuntimeEnvironment): string {

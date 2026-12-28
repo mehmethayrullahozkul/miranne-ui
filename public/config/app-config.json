@@ -5,7 +5,13 @@
     "admin": ["admin.miranne.shop", "localhost:3000", "127.0.0.1:3000"]
   },
   "api": {
-    "baseUrl": "",
+    "baseUrls": {
+      "miranne.shop": "https://api.miranne.shop",
+      "www.miranne.shop": "https://api.miranne.shop",
+      "admin.miranne.shop": "https://api.miranne.shop",
+      "localhost": "http://localhost:8080",
+      "127.0.0.1": "http://localhost:8080"
+    },
     "timeoutMs": 15000
   },
   "oauth": {

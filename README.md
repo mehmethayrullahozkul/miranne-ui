@@ -37,6 +37,6 @@ npm run build
 
 ## Runtime yapılandırması
 
-Hostname, API ve OAuth değerleri `public/config/app-config.json` içindedir. Bu dosya build sonrasında değiştirilebilir ve gizli anahtar içermemelidir. Geliştirme sunucusu `/api`, `/oauth2`, `/.well-known` ve `/files` isteklerini `http://localhost:8080` adresine yönlendirir.
+Hostname, API ve OAuth değerleri `public/config/app-config.json` içindedir. Bu dosya build sonrasında değiştirilebilir ve gizli anahtar içermemelidir. Tarayıcı API'yi doğrudan çağırır: `api.baseUrls`, sayfanın alan adını (portsuz) backend adresine eşler; yerelde `http://localhost:8080`, prod'da `https://api.miranne.shop`. Geliştirme sunucusu yalnızca `/files` isteklerini backend'e yönlendirir.
 
-Production web sunucusu `/callback` dahil bilinmeyen frontend yollarını `index.html` dosyasına yönlendirmelidir. `/config/app-config.json` bu rewrite kuralından önce statik dosya olarak sunulmalı; aynı sunucu `/api`, `/oauth2`, `/.well-known` ve `/files` yollarını backend'e reverse proxy etmelidir. Farklı origin kullanılacaksa `api.baseUrl` değiştirilirken backend tarafında CORS izni de tanımlanmalıdır.
+Production web sunucusu `/callback` dahil bilinmeyen frontend yollarını `index.html` dosyasına yönlendirmelidir. `/config/app-config.json` bu rewrite kuralından önce statik dosya olarak sunulmalı; `/files` altında yüklenen görseller sunulmalıdır. API ayrı bir origin olduğu için arayüzün adresleri backend'deki `CORS_ALLOWED_ORIGINS` listesinde bulunmalıdır.
