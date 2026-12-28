@@ -19,13 +19,32 @@
 		-X-Powered-By
 	}
 
+	# İstenen adresi ya da metodu başlıkla değiştirme denemeleri. Uygulama bunları kullanmaz, normal tarayıcı göndermez.
+	@override not {
+		header !X-Original-Url
+		header !X-Original-Uri
+		header !X-Rewrite-Url
+		header !X-Base-Url
+		header !X-Forwarded-Prefix
+		header !X-Http-Method-Override
+		header !X-Http-Method
+		header !X-Method-Override
+	}
+	handle @override {
+		respond 400
+	}
+
 	@backend path /api /api/* /oauth2 /oauth2/* /.well-known/*
 	handle @backend {
-		# İstemcinin IP'si X-Forwarded-For ile gider; backend'de FORWARD_HEADERS_STRATEGY=native olmalı.
+		# Caddy, ziyaretçinin gönderdiği X-Forwarded-For/-Proto/-Host değerlerini atar ve gerçek bağlantınınkini yazar.
+		# Backend'in rate limit'i bu IP'ye göre çalışır; bunun için FORWARD_HEADERS_STRATEGY=native olmalı.
+		# trusted_proxies eklenirse Caddy, orada yazan adreslerden gelen değerlere güvenir.
 		reverse_proxy {$BACKEND_ADDRESS:backend:8080} {
 			# Gönderilmezse Tomcat portu 80/443 varsayar ve girişten sonra portsuz adrese (localhost:3000 yerine localhost) yönlendirir.
 			# Adreste port yoksa (VPS) boş gider, varsayılan geçerli kalır.
 			header_up X-Forwarded-Port {http.request.port}
+			header_up X-Real-Ip {remote_host}
+			header_up -Forwarded
 		}
 	}
 
