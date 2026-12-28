@@ -22,7 +22,11 @@
 	@backend path /api /api/* /oauth2 /oauth2/* /.well-known/*
 	handle @backend {
 		# İstemcinin IP'si X-Forwarded-For ile gider; backend'de FORWARD_HEADERS_STRATEGY=native olmalı.
-		reverse_proxy {$BACKEND_ADDRESS:backend:8080}
+		reverse_proxy {$BACKEND_ADDRESS:backend:8080} {
+			# Gönderilmezse Tomcat portu 80/443 varsayar ve girişten sonra portsuz adrese (localhost:3000 yerine localhost) yönlendirir.
+			# Adreste port yoksa (VPS) boş gider, varsayılan geçerli kalır.
+			header_up X-Forwarded-Port {http.request.port}
+		}
 	}
 
 	# Yüklenen görseller: backend'in yazdığı uploads volume'u, salt okunur.
