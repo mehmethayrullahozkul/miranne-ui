@@ -4,6 +4,7 @@ import type { Address, AdminOrder, BankTransferDetails, Cart, Category, Coupon, 
 import { authSession, createPkceChallenge, randomUrlSafe } from './authSession';
 import type { CategoryInput, CouponInput, MiranneServices, ProductInput } from './contracts';
 import { ApiError, HttpClient } from './httpClient';
+import { requestHumanToken } from './humanCheck';
 import { shrinkImage } from '../utils/imageUpload';
 import { mockLegalDocuments, mockStoreInfo } from '../content/storeInfo.mock';
 
@@ -126,6 +127,13 @@ export function createHttpServices(environment: RuntimeEnvironment): MiranneServ
   const oauth = environment.config.oauth[environment.shell];
   const json = (value: unknown) => JSON.stringify(value);
 
+  /** Bot korumalı istek (backend: HumanCheckConfig). Koruma backend'de kapalıysa site anahtarı boş gelir, token gerekmez. */
+  const requestAsHuman = async <T>(path: string, body: unknown): Promise<T> => {
+    const { siteKey } = await client.request<{ siteKey: string }>('/api/v1/human-check', { authenticated: false });
+    const headers = siteKey ? { 'X-Human-Check-Token': await requestHumanToken(siteKey) } : undefined;
+    return client.request<T>(path, { method: 'POST', authenticated: false, headers, body: json(body) });
+  };
+
   const remember = (products: Product[]) => { products.forEach((product) => productCache.set(product.id, product)); return products; };
 
   const CATEGORIES_PATH = '/api/v1/categories/all';
@@ -199,10 +207,10 @@ export function createHttpServices(environment: RuntimeEnvironment): MiranneServ
         }
         authSession.clearTokens();
       },
-      register: async (payload) => mapUser(await client.request<UserDto>('/api/v1/auth/register', { method: 'POST', authenticated: false, body: json({ firstName: payload.firstName, lastName: payload.lastName, email: payload.email, phone: payload.phone, password: payload.password }) })),
-      forgotPassword: async (email) => { await client.request('/api/v1/auth/password/forgot', { method: 'POST', authenticated: false, body: json({ email }) }); },
+      register: async (payload) => mapUser(await requestAsHuman<UserDto>('/api/v1/auth/register', { firstName: payload.firstName, lastName: payload.lastName, email: payload.email, phone: payload.phone, password: payload.password })),
+      forgotPassword: async (email) => { await requestAsHuman('/api/v1/auth/password/forgot', { email }); },
       resetPassword: async (token, newPassword) => { await client.request('/api/v1/auth/password/reset', { method: 'POST', authenticated: false, body: json({ token, newPassword }) }); },
-      sendVerificationCode: async (email) => { await client.request('/api/v1/auth/email-verification', { method: 'POST', authenticated: false, body: json({ email }) }); },
+      sendVerificationCode: async (email) => { await requestAsHuman('/api/v1/auth/email-verification', { email }); },
       verifyEmail: async (email, code) => { await client.request('/api/v1/auth/email-verification/confirm', { method: 'POST', authenticated: false, body: json({ email, verificationCode: code }) }); },
       getProfile: async () => mapUser(await client.request<UserDto>('/api/v1/users/me')),
       updateProfile: async (payload) => mapUser(await client.request<UserDto>('/api/v1/users/me', { method: 'PUT', body: json(payload) })),
@@ -252,7 +260,7 @@ export function createHttpServices(environment: RuntimeEnvironment): MiranneServ
     orders: {
       list: async (page = 0, size = 20) => mapPage(await client.request<PageDto<Record<string, unknown>>>(`/api/v1/orders${queryString({ page, size })}`), mapOrder),
       create: async (input) => mapOrder(await client.request<Record<string, unknown>>('/api/v1/orders', { method: 'POST', body: json(input) })),
-      sendGuestVerificationCode: async (email) => { await client.request('/api/v1/orders/guest/email-verification', { method: 'POST', authenticated: false, body: json({ email }) }); },
+      sendGuestVerificationCode: async (email) => { await requestAsHuman('/api/v1/orders/guest/email-verification', { email }); },
       createGuest: async (input) => {
         const result = await client.request<{ order: Record<string, unknown>; checkoutToken: string; checkoutTokenExpiresAt: string }>('/api/v1/orders/guest', { method: 'POST', authenticated: false, body: json(input) });
         return { ...result, order: mapOrder(result.order) };
