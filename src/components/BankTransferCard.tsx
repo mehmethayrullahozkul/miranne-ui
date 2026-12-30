@@ -26,7 +26,7 @@ export function BankTransferCard({ orderNumber, amount, dueDate }: { orderNumber
   return (
     <section className="bank-transfer-card">
       <h2>Havale / EFT bilgileri</h2>
-      <p>Tutarı {details.bankName} hesabımıza gönderin ve açıklamaya sipariş numaranızı yazın. Son ödeme günü <b>{formatLongDate(dueDate)}</b>; bu tarihe kadar ödenmeyen sipariş iptal edilir.</p>
+      <p>Tutarı {details.bankName} hesabımıza gönderin ve açıklamaya sipariş numaranızı yazın. Son ödeme günü <b>{formatLongDate(dueDate)}</b>; bu tarihe kadar ödenmeyen sipariş iptal edilebilir.</p>
       <dl>{rows.map((row) => <div key={row.label}><dt>{row.label}</dt><dd>{row.text}</dd><dd><CopyButton value={row.copy} label={row.label} /></dd></div>)}</dl>
     </section>
   );

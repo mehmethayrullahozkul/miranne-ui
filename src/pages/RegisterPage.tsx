@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { DocumentTitle } from '../components/DocumentTitle';
 import { EmailCodeDialog } from '../components/EmailCodeDialog';
 import { isCompleteCode } from '../components/EmailCodeField';
@@ -24,6 +24,12 @@ export function RegisterPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [code, setCode] = useState('');
   const [codeError, setCodeError] = useState('');
+  /** Bağlantıyla gösterilen KVKK metninin sürümü; hesapla birlikte kaydedilir. */
+  const [privacyVersion, setPrivacyVersion] = useState<number | null>(null);
+  useEffect(() => {
+    // Yüklenemezse form kullanılabilir kalır; sürüm gönderirken yeniden istenir.
+    services.store.getLegalText('PRIVACY').then((text) => setPrivacyVersion(text.version)).catch(() => undefined);
+  }, [services.store]);
   if (!data) return null;
   const copy = data.content.auth;
   const update = (key: keyof typeof values, value: string) => { setValues((current) => ({ ...current, [key]: value })); setErrors((current) => ({ ...current, [key]: undefined })); };
@@ -36,7 +42,7 @@ export function RegisterPage() {
     if (hasErrors(nextErrors)) return;
     setSubmitting(true);
     try {
-      await registerUser(values);
+      await registerUser({ ...values, privacyVersion: privacyVersion ?? (await services.store.getLegalText('PRIVACY')).version });
       showToast(copy.registered);
       setPending({ email: values.email.trim(), sentAt: Date.now() }); setCode(''); setCodeError(''); setDialogOpen(true);
     } catch (caught) { setSubmitError(caught instanceof Error ? caught.message : 'Hesap oluşturulamadı.'); }

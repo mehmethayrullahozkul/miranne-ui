@@ -7,6 +7,7 @@ import type { User } from '../../models';
 import { isOAuthCallback } from '../../services/authSession';
 import { errorText } from './adminHooks';
 import { ADMIN_SECTIONS, adminHref, listHref, useAdminRoute, type AdminRoute } from './adminRoute';
+import { AuditSection } from './AuditSection';
 import { CategoriesSection } from './CategoriesSection';
 import { CouponEditor } from './CouponEditor';
 import { CouponsSection } from './CouponsSection';
@@ -133,6 +134,7 @@ function Section({ route }: { route: AdminRoute }) {
     case 'store': return <StoreInfoSection />;
     case 'texts': return id ? <LegalTextEditor id={id} /> : <LegalTextsSection />;
     case 'users': return <UsersSection route={route} />;
+    case 'audit': return <AuditSection route={route} />;
     default: return <DashboardSection />;
   }
 }

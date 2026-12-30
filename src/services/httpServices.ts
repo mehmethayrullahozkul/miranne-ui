@@ -1,6 +1,6 @@
 import type { RuntimeEnvironment } from '../config/runtimeConfig';
 import fallbackProductImage from '../../images/gorsel_2.png';
-import type { Address, AdminOrder, AdminStoreInfo, BankTransferDetails, Cart, Category, Coupon, CouponAssignment, CustomerCoupon, DashboardStats, LegalText, Money, Order, PageResult, Product, ProductSize, ShippingSettings, SizeGroup, StoreInfo, User } from '../models';
+import type { Address, AdminOrder, AdminStoreInfo, AuditEntry, BankTransferDetails, Cart, Category, Coupon, CouponAssignment, CustomerCoupon, DashboardStats, LegalText, Money, Order, PageResult, Product, ProductSize, ShippingSettings, SizeGroup, StoreInfo, User } from '../models';
 import { authSession, createPkceChallenge, randomUrlSafe } from './authSession';
 import type { CategoryInput, CouponInput, MiranneServices, ProductInput, StoreInfoInput } from './contracts';
 import { ApiError, HttpClient } from './httpClient';
@@ -214,7 +214,7 @@ export function createHttpServices(environment: RuntimeEnvironment): MiranneServ
         }
         authSession.clearTokens();
       },
-      register: async (payload) => mapUser(await requestAsHuman<UserDto>('/api/v1/auth/register', { firstName: payload.firstName, lastName: payload.lastName, email: payload.email, phone: payload.phone, password: payload.password })),
+      register: async (payload) => mapUser(await requestAsHuman<UserDto>('/api/v1/auth/register', { firstName: payload.firstName, lastName: payload.lastName, email: payload.email, phone: payload.phone, password: payload.password, privacyVersion: payload.privacyVersion })),
       forgotPassword: async (email) => { await requestAsHuman('/api/v1/auth/password/forgot', { email }); },
       resetPassword: async (token, newPassword) => { await client.request('/api/v1/auth/password/reset', { method: 'POST', authenticated: false, body: json({ token, newPassword }) }); },
       sendVerificationCode: async (email) => { await requestAsHuman('/api/v1/auth/email-verification', { email }); },
@@ -329,6 +329,7 @@ export function createHttpServices(environment: RuntimeEnvironment): MiranneServ
       getStoreInfo: async () => client.request<AdminStoreInfo>('/api/v1/admin/store/info'),
       updateStoreInfo: async (input) => client.request<AdminStoreInfo>('/api/v1/admin/store/info', { method: 'PUT', body: storeInfoRequest(input) }),
       updateLegalText: async (type, body) => client.request<LegalText>(`/api/v1/admin/store/legal-texts/${type}`, { method: 'PUT', body: json({ body }) }),
+      searchAuditLog: async (query = {}) => mapPage(await client.request<PageDto<AuditEntry>>(`/api/v1/admin/audit-log${queryString(query)}`), (entry) => entry),
       searchCoupons: async (query = {}) => mapPage(await client.request<PageDto<CouponDto>>(`/api/v1/admin/coupons${queryString(query)}`), mapCoupon),
       getCoupon: async (id) => mapCoupon(await client.request<CouponDto>(`/api/v1/admin/coupons/${id}`)),
       createCoupon: async (input: CouponInput) => mapCoupon(await client.request<CouponDto>('/api/v1/admin/coupons', { method: 'POST', body: json(couponRequest(input)) })),

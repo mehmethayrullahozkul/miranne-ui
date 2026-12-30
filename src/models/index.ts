@@ -142,7 +142,7 @@ export interface Order {
   giftNote?: string;
   notes?: string;
   statusHistory: StatusChange[];
-  /** Havalenin son günü (`2026-12-12`); ödenmeyen sipariş ertesi gün iptal edilir. */
+  /** Havalenin son günü (`2026-12-12`); ödenmeyen siparişi yönetici iptal edebilir. */
   paymentDueDate: string;
   createdAt: string;
   updatedAt: string;
@@ -232,6 +232,25 @@ export interface LegalText {
   draft: boolean;
   body: string;
   sections: Array<{ heading: string; paragraphs: string[] }>;
+}
+
+export type AuditEventType = 'ACCOUNT_REGISTERED' | 'ORDER_CREATED' | 'ORDER_STATUS_CHANGED' | 'LEGAL_TEXT_PUBLISHED' | 'LOGIN_SUCCEEDED' | 'LOGIN_REJECTED' | 'ADMIN_LOGIN_SUCCEEDED' | 'ADMIN_LOGIN_REJECTED' | 'SECOND_FACTOR_ENABLED';
+
+export interface AuditEntry {
+  sequence: number;
+  occurredAt: string;
+  type: AuditEventType;
+  /** Misafirde boştur. */
+  actorId: string | null;
+  /** İlgili sipariş ya da hesap. */
+  subjectId: string | null;
+  details: Record<string, string>;
+  /** Müşterinin isteğiyle silindiyse boştur. */
+  clientIp: string | null;
+  /** Olaya yol açan istek (JSON), gizli alanlar maskeli. Silindiyse null, istek yoksa boş metin. */
+  request: string | null;
+  /** İmza geçerliyse doğrudur; kayıt sonradan değiştirildiyse yanlıştır. */
+  intact: boolean;
 }
 
 export interface PageResult<T> {
@@ -328,4 +347,6 @@ export interface RegisterPayload {
   phone: string;
   password: string;
   passwordConfirmation: string;
+  /** Formda gösterilen KVKK metninin sürümü. */
+  privacyVersion: number;
 }

@@ -13,6 +13,7 @@ export const ADMIN_SECTIONS = [
   { id: 'store', label: 'Mağaza bilgileri' },
   { id: 'texts', label: 'Yasal metinler' },
   { id: 'users', label: 'Müşteriler' },
+  { id: 'audit', label: 'Denetim kayıtları' },
 ] as const;
 
 export type AdminSection = (typeof ADMIN_SECTIONS)[number]['id'];
