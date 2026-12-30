@@ -3,18 +3,17 @@ import { AppHeader } from './components/AppHeader';
 import { ErrorView, LoadingView } from './components/AsyncState';
 import { SessionNotice } from './components/SessionNotice';
 import { SideMenu } from './components/SideMenu';
-import { getLegalSlugFromRoute, getProductIdFromRoute } from './context/AppContext';
-import { ROUTES } from './constants/app';
+import { LEGAL_PREFIX, PRODUCT_DETAIL_PREFIX, ROUTES } from './constants/app';
 import { FavoritesProvider } from './context/FavoritesContext';
-import { ToastProvider } from './context/ToastContext';
+import { ToastProvider, ToastRegion } from './context/ToastContext';
 import { useApp } from './hooks/useApp';
 import { content } from './content/storefrontContent';
 import { focusPage } from './utils/pageFocus';
+import { pathOf, slugOf } from './utils/routes';
 import { isOAuthCallback } from './services/authSession';
 import { CartPage } from './pages/CartPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { HomePage } from './pages/HomePage';
-import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ProductDetailPage } from './pages/ProductDetailPage';
 import { ProductsPage } from './pages/ProductsPage';
@@ -43,24 +42,24 @@ import './styles/checkout.css';
 import './styles/info.css';
 
 function RouteView() {
-  const { route } = useApp();
+  const { route, openCategory } = useApp();
   if (isOAuthCallback()) return <OAuthCallbackPage />;
-  const path = route.split('?')[0];
-  const productId = getProductIdFromRoute(path);
-  if (productId) return <ProductDetailPage key={productId} productId={productId} />;
-  const legalSlug = getLegalSlugFromRoute(path);
+  const path = pathOf(route);
+  const productSlug = slugOf(route, PRODUCT_DETAIL_PREFIX);
+  if (productSlug) return <ProductDetailPage key={productSlug} slug={productSlug} />;
+  const legalSlug = slugOf(route, LEGAL_PREFIX);
   if (legalSlug) return <LegalPage slug={legalSlug} />;
-  if (path === ROUTES.HOME || path.startsWith('/#')) return <HomePage />;
-  if (path === ROUTES.PRODUCTS) return <ProductsPage />;
+  if (path === ROUTES.HOME) return <HomePage />;
+  if (path === ROUTES.PRODUCTS || openCategory) return <ProductsPage category={openCategory} />;
   if (path === ROUTES.SEARCH) return <SearchPage />;
-  if (path === ROUTES.LOGIN) return <LoginPage />;
   if (path === ROUTES.REGISTER) return <RegisterPage />;
   if (path === ROUTES.FORGOT_PASSWORD) return <ForgotPasswordPage />;
   if (path === ROUTES.RESET_PASSWORD) return <ResetPasswordPage />;
   if (path === ROUTES.RESET_SUCCESS) return <ResetSuccessPage />;
   if (path === ROUTES.VERIFY_EMAIL) return <VerifyEmailPage />;
   if (path === ROUTES.CART) return <CartPage />;
-  if (path === ROUTES.PROFILE) return <ProfilePage />;
+  // Giriş formu backend'dedir; eski `/login` adresi hesap sayfasını açar.
+  if (path === ROUTES.PROFILE || path === ROUTES.LOGIN) return <ProfilePage />;
   if (path === ROUTES.FAVORITES) return <FavoritesPage />;
   if (path === ROUTES.ADDRESSES) return <AddressesPage />;
   if (path === ROUTES.ORDERS) return <OrdersPage />;
@@ -82,6 +81,8 @@ export default function App() {
             {!loading && !error && <button type="button" className="skip-link" onClick={focusPage}>{content.common.skipToContent}</button>}
             {!loading && !error && <AppHeader />}
             <SessionNotice />
+            {/* Sayfadan hemen önce durur: odak başlıktayken Shift+Tab bildirimin düğmesine gider. */}
+            <ToastRegion />
             {loading ? <LoadingView /> : error ? <ErrorView /> : <RouteView />}
             {!loading && !error && <AppFooter />}
           </div>

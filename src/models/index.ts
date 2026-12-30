@@ -1,4 +1,5 @@
 import type { LegalTextType } from '../constants/app';
+import type { AppContent } from '../content/storefrontContent';
 
 export type ProductCategory = string;
 export type UserRole = 'CUSTOMER' | 'ADMIN';
@@ -9,9 +10,18 @@ export interface Money {
   currency: string;
 }
 
-export interface ProductImage {
-  id: string;
+/** Sunucuda duran görsel. Eski görsellerde ölçüler 0, kopyalar boştur. */
+export interface StoredImage {
   url: string;
+  /** Piksel. */
+  width: number;
+  height: number;
+  /** Daha dar kopyalar; görselin kendisi listede yoktur. */
+  variants: Array<{ url: string; width: number }>;
+}
+
+export interface ProductImage extends StoredImage {
+  id: string;
   altText: string;
   displayOrder: number;
   isPrimary: boolean;
@@ -41,9 +51,18 @@ export interface Product {
   originalPrice?: number;
   discountPercentage?: number;
   currency: string;
-  imageUrl: string;
+  /** Ana görsel. */
+  image: StoredImage;
   images: ProductImage[];
   description: string;
+  /** Girilmemişse boş metindir. */
+  material: string;
+  /** Satır sonları korunur; girilmemişse boş metindir. */
+  careInstructions: string;
+  /** İş günü. Mağazada geçerli süredir, 0 ise gösterilmez; panelde ürünün kendi süresidir, 0 ise mağaza geneli geçerlidir. */
+  preparationDays: number;
+  /** Mağaza geneli; yalnızca yönetim panelinde dolu gelir. */
+  storePreparationDays: number;
   sku: string;
   featured: boolean;
   active: boolean;
@@ -59,8 +78,10 @@ export interface Category {
   id: ProductCategory;
   label: string;
   slug: string;
+  /** Kategori sayfasında başlığın altında görünür; yoksa boş metin. */
+  description: string;
   parentId?: string;
-  imageUrl?: string;
+  image?: StoredImage;
   active: boolean;
   displayOrder: number;
   /** Ana sayfada, yuvarlak fotoğraflı bağlantılar arasında gösterilir. */
@@ -182,7 +203,6 @@ export interface GuestCheckoutDetails {
   lastName: string;
   email: string;
   phone: string;
-  title: string;
   city: string;
   district: string;
   neighborhood: string;
@@ -221,6 +241,8 @@ export interface StoreInfo {
 export interface AdminStoreInfo extends StoreInfo {
   /** Yeni siparişlerin bildirildiği adres; boşsa bildirim gönderilmez. */
   orderNotificationEmail: string;
+  /** Kendi süresi olmayan ürünlerin hazırlık süresi (iş günü); 0 ise gösterilmez. */
+  preparationDays: number;
 }
 
 export interface LegalText {
@@ -304,30 +326,12 @@ export interface DashboardStats {
   lowStockAlerts: Array<{ productId: string; productName: string; sizeName: string; quantity: number }>;
 }
 
-export type IconName = 'menu' | 'search' | 'user' | 'bag' | 'sort' | 'filter' | 'close' | 'back' | 'minus' | 'plus' | 'check' | 'chevron' | 'heart';
+export type IconName = 'menu' | 'search' | 'user' | 'bag' | 'sort' | 'filter' | 'close' | 'back' | 'minus' | 'plus' | 'check' | 'chevron' | 'heart' | 'eye' | 'eyeOff';
 
 export interface MenuItem {
   id: string;
   label: string;
   route: string;
-}
-
-export interface AppContent {
-  brandName: string;
-  header: Record<string, string>;
-  home: Record<string, string>;
-  products: Record<string, string>;
-  search: Record<string, string>;
-  auth: Record<string, string>;
-  cart: Record<string, string>;
-  checkout: Record<string, string>;
-  coupon: Record<string, string>;
-  totals: Record<string, string>;
-  profile: Record<string, string>;
-  common: Record<string, string>;
-  footer: Record<string, string>;
-  contact: Record<string, string>;
-  legal: Record<string, string>;
 }
 
 export interface AppBootstrap {

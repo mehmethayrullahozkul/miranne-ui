@@ -4,57 +4,59 @@ import { DocumentTitle } from '../components/DocumentTitle';
 import { EmptyState } from '../components/EmptyState';
 import { FavoriteButton } from '../components/FavoriteButton';
 import { Icon } from '../components/Icon';
+import { Link } from '../components/Link';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { ProductGallery } from '../components/ProductGallery';
 import { ProductGrid } from '../components/ProductGrid';
 import { QuantityControl } from '../components/QuantityControl';
 import { SizePicker } from '../components/SizePicker';
-import { LEGAL_PREFIX, LEGAL_SLUGS, ROUTES } from '../constants/app';
+import { LEGAL_PREFIX, LEGAL_SLUGS, LEGAL_TITLES, ROUTES } from '../constants/app';
 import { useRuntime } from '../context/RuntimeContext';
 import { useToast } from '../context/ToastContext';
 import { useApp } from '../hooks/useApp';
 import type { Product } from '../models';
-import { filtersRoute } from '../utils/catalog';
-import { categoryPathOf } from '../utils/categories';
+import { categoryPathOf, categoryRoute } from '../utils/categories';
 import { formatCurrency } from '../utils/formatters';
+import { scrollMotion } from '../utils/pageFocus';
 import { shippingText } from '../utils/shipping';
 import { isSellable } from '../utils/stock';
 
 /** Geri dönünce öneriler beklemeden çizilir ve kaydırma konumu korunur. */
 const loadedSimilar = new Map<string, Product[]>();
 
-export function ProductDetailPage({ productId }: { productId: string }) {
-  const { data, navigate } = useApp();
+export function ProductDetailPage({ slug }: { slug: string }) {
+  const { data } = useApp();
   const { services } = useRuntime();
   // Listeden gelindiyse ürün hemen çizilir; güncel fiyat ve stok gelene kadar sepete eklenemez.
-  const [product, setProduct] = useState(() => services.catalog.getLoadedProduct(productId));
+  const [product, setProduct] = useState(() => services.catalog.getLoadedProduct(slug));
   const [upToDate, setUpToDate] = useState(false);
-  const [similar, setSimilar] = useState(() => loadedSimilar.get(productId) ?? []);
+  const [similar, setSimilar] = useState(() => loadedSimilar.get(slug) ?? []);
   const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     let active = true;
-    services.catalog.getProduct(productId)
+    services.catalog.getProduct(slug)
       .then((item) => { if (active) { setProduct(item); setUpToDate(true); } })
       .catch((error) => { if (active) setLoadError(error instanceof Error ? error.message : 'Ürün yüklenemedi.'); });
     // Öneriler yüklenemezse bölüm hiç görünmez; ürün sayfası etkilenmez.
-    services.catalog.getSimilarProducts(productId).then((items) => { loadedSimilar.set(productId, items); if (active) setSimilar(items); }).catch(() => undefined);
+    services.catalog.getSimilarProducts(slug).then((items) => { loadedSimilar.set(slug, items); if (active) setSimilar(items); }).catch(() => undefined);
     return () => { active = false; };
-  }, [productId, services.catalog]);
+  }, [slug, services.catalog]);
 
   if (!data) return null;
   const copy = data.content.products;
-  if (loadError) return <main className="page-with-padding"><EmptyState title={copy.notFound} text={loadError} actionLabel={copy.showAll} onAction={() => navigate(ROUTES.PRODUCTS)} /></main>;
+  if (loadError) return <main className="page-with-padding"><EmptyState title={copy.notFound} text={loadError} actionLabel={copy.showAll} actionRoute={ROUTES.PRODUCTS} /></main>;
   if (!product) return <main className="product-detail-page" aria-busy="true"><div className="product-detail"><span className="skeleton detail-image" /><div className="detail-copy"><span className="skeleton skeleton-line" /><span className="skeleton skeleton-line short" /></div></div></main>;
 
-  const [category, subcategory] = categoryPathOf(product.categoryId, [...data.categories, ...data.subcategories]);
+  const parents = [{ label: copy.title, route: ROUTES.PRODUCTS }, ...categoryPathOf(product.categoryId, [...data.categories, ...data.subcategories]).map((category) => ({ label: category.label, route: categoryRoute(category) }))];
 
   return (
     <main className="product-detail-page">
       <nav className="breadcrumb" aria-label={copy.breadcrumb}>
-        <button onClick={() => navigate(ROUTES.PRODUCTS)}>{copy.title}</button>
-        {category && <><Icon name="chevron" size={14} /><button onClick={() => navigate(filtersRoute({ category: category.id }))}>{category.label}</button></>}
-        {subcategory && <><Icon name="chevron" size={14} /><button onClick={() => navigate(filtersRoute({ category: category.id, subcategory: subcategory.id }))}>{subcategory.label}</button></>}
+        <ol>
+          {parents.map(({ label, route }) => <li key={route}><Link to={route}>{label}</Link><Icon name="chevron" size={14} /></li>)}
+          <li aria-current="page">{product.name}</li>
+        </ol>
       </nav>
       <div className="product-detail">
         <ProductGallery product={product} />
@@ -66,7 +68,7 @@ export function ProductDetailPage({ productId }: { productId: string }) {
 }
 
 function ProductPurchase({ product, upToDate }: { product: Product; upToDate: boolean }) {
-  const { data, cartItems, addToCart, navigate } = useApp();
+  const { data, cartItems, addToCart } = useApp();
   const showToast = useToast();
   const actions = useRef<HTMLDivElement>(null);
   const sizePicker = useRef<HTMLDivElement>(null);
@@ -98,7 +100,7 @@ function ProductPurchase({ product, upToDate }: { product: Product; upToDate: bo
   const add = async () => {
     if (!size) {
       setSizeError(copy.chooseSize);
-      sizePicker.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      sizePicker.current?.scrollIntoView({ behavior: scrollMotion(), block: 'center' });
       sizePicker.current?.querySelector<HTMLInputElement>('input:enabled')?.focus({ preventScroll: true });
       return;
     }
@@ -106,11 +108,12 @@ function ProductPurchase({ product, upToDate }: { product: Product; upToDate: bo
     try {
       await addToCart(product, size, selected);
       setQuantity(1);
-      showToast(selected > 1 ? `${selected} ${copy.addedManyToCart}` : copy.addedToCart, { actionLabel: copy.goToCart, onAction: () => navigate(ROUTES.CART) });
+      showToast(selected > 1 ? `${selected} ${copy.addedManyToCart}` : copy.addedToCart, { actionLabel: copy.goToCart, actionRoute: ROUTES.CART });
     } catch (caught) { showToast(caught instanceof Error ? caught.message : copy.addError, { tone: 'error' }); }
     finally { setAdding(false); }
   };
   const buttonLabel = canAdd ? copy.addToCart : sellable ? copy.allInCart : !product.active || product.stockStatus === 'PRE_ORDER' ? copy.notOnSale : copy.outOfStock;
+  const preparation = product.preparationDays > 0 ? [`${copy.preparationBefore} ${product.preparationDays} ${copy.preparationAfter}`] : [];
   const price = <div className="detail-price"><strong>{formatCurrency(product.price)}</strong>{product.originalPrice && <del>{formatCurrency(product.originalPrice)}</del>}</div>;
 
   return (
@@ -126,12 +129,14 @@ function ProductPurchase({ product, upToDate }: { product: Product; upToDate: bo
         {canAdd && <QuantityControl value={selected} max={available} label={cart.quantityLabel} decreaseLabel={cart.decrease} increaseLabel={cart.increase} onChange={setQuantity} />}
         <PrimaryButton disabled={!canAdd || !upToDate || adding} onClick={() => void add()}>{buttonLabel}</PrimaryButton>
       </div>
-      {inCartCount > 0 && <p className="detail-in-cart">{copy.inCart} {inCartCount} {cart.quantity}. <button className="text-link" onClick={() => navigate(ROUTES.CART)}>{copy.goToCart}</button></p>}
+      {inCartCount > 0 && <p className="detail-in-cart">{copy.inCart} {inCartCount} {cart.quantity}. <Link className="text-link" to={ROUTES.CART}>{copy.goToCart}</Link></p>}
       <ul className="detail-facts">
-        {[shippingText(data.shipping), footer.payment, footer.gift].map((fact) => <li key={fact}><Icon name="check" size={18} />{fact}</li>)}
+        {[...preparation, shippingText(data.shipping), footer.payment, footer.gift].map((fact) => <li key={fact}><Icon name="check" size={18} />{fact}</li>)}
       </ul>
       {product.description && <><h2>{copy.description}</h2><p>{product.description}</p></>}
-      <p className="detail-meta">{product.sku && <span>{copy.sku}: {product.sku}</span>}<button className="text-link" onClick={() => navigate(`${LEGAL_PREFIX}${LEGAL_SLUGS.RETURNS}`)}>{footer.returns}</button></p>
+      {product.material && <><h2>{copy.material}</h2><p>{product.material}</p></>}
+      {product.careInstructions && <><h2>{copy.care}</h2><p className="detail-care">{product.careInstructions}</p></>}
+      <p className="detail-meta">{product.sku && <span>{copy.sku}: {product.sku}</span>}<Link className="text-link" to={`${LEGAL_PREFIX}${LEGAL_SLUGS.RETURNS}`}>{LEGAL_TITLES.RETURNS}</Link></p>
       {canAdd && !actionsVisible && <div className="buy-bar">{price}<PrimaryButton fullWidth={false} disabled={!upToDate || adding} onClick={() => void add()}>{copy.addToCart}</PrimaryButton></div>}
     </section>
   );

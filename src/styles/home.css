@@ -10,14 +10,15 @@
 /* Kategori fotoğrafları aynı ipe dizili */
 .category-string { --charm: clamp(96px, 15vw, 190px); position: relative; display: flex; justify-content: safe center; gap: clamp(20px, 5vw, 72px); padding: var(--space-7) var(--page-gutter) 0; overflow-x: auto; scrollbar-width: none; }
 .category-string::-webkit-scrollbar { display: none; }
-.category-string button { position: relative; display: grid; flex: none; justify-items: center; gap: var(--space-3); padding: 0; border: 0; border-radius: var(--radius-card); background: none; font-weight: 600; cursor: pointer; }
-.category-string button:not(:last-child)::after { position: absolute; z-index: 0; top: calc(var(--charm) / 2 - 1.5px); left: 50%; width: calc(100% + clamp(20px, 5vw, 72px)); height: 3px; background: var(--bead-thread); content: ''; }
+.category-string a { position: relative; display: grid; flex: none; justify-items: center; gap: var(--space-3); border-radius: var(--radius-card); color: inherit; font-weight: 600; text-align: center; text-decoration: none; }
+.category-string a:not(:last-child)::after { position: absolute; z-index: 0; top: calc(var(--charm) / 2 - 1.5px); left: 50%; width: calc(100% + clamp(20px, 5vw, 72px)); height: 3px; background: var(--bead-thread); content: ''; }
 .category-charm { position: relative; z-index: 1; width: var(--charm); height: var(--charm); overflow: hidden; border: 5px solid var(--color-surface); border-radius: 50%; background: var(--color-mist); box-shadow: 0 0 0 1px var(--color-line); }
 .category-charm img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
-.category-string button:hover { color: var(--color-primary); }
-.category-string button:hover .category-charm { box-shadow: 0 0 0 3px var(--color-primary); }
+.category-string a:hover { color: var(--color-primary); }
+.category-string a:hover .category-charm { box-shadow: 0 0 0 3px var(--color-primary); }
 
-.content-section { padding: var(--space-7) var(--page-gutter); }
+/* Yeni ürünler sonradan araya girince ekran, altındaki bölümde (`/#about`) sabit kalsın; tarayıcı bu bölümleri dayanak almaz. */
+.content-section { padding: var(--space-7) var(--page-gutter); overflow-anchor: none; }
 .new-products { padding-top: 0; }
 .story-panel { display: grid; scroll-margin-top: var(--header-height); background: var(--color-mist); }
 .story-image { padding: var(--space-7) var(--page-gutter) 0; }
@@ -27,6 +28,14 @@
 .story-copy p, .help-panel p { max-width: 56ch; margin: 0; color: var(--color-muted); }
 .story-copy .primary-button { margin-top: var(--space-5); }
 .help-panel { display: grid; justify-items: start; gap: var(--space-5); padding: var(--space-8) var(--page-gutter); }
+
+/* Telefonda ilk ürün fotoğrafı kaydırmadan görünsün diye üst bölümler sıkışıktır. */
+@media (max-width: 767px) {
+  .hero { padding: var(--space-6) 0; }
+  .hero-copy { gap: var(--space-4); padding-top: var(--space-5); }
+  .category-string { padding-top: var(--space-5); }
+  .category-string + .content-section { padding-top: var(--space-6); }
+}
 
 @media (min-width: 768px) {
   .hero { padding: var(--space-8) 0; }

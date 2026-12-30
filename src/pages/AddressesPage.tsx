@@ -3,7 +3,6 @@ import { AddressForm } from '../components/AddressForm';
 import { Badge } from '../components/Badge';
 import { AccountGate, PageTitle } from '../components/PageTitle';
 import { ListSkeleton } from '../components/Skeleton';
-import { ROUTES } from '../constants/app';
 import { useRuntime } from '../context/RuntimeContext';
 import { useToast } from '../context/ToastContext';
 import { useApp } from '../hooks/useApp';
@@ -11,7 +10,7 @@ import type { Address } from '../models';
 
 export function AddressesPage() {
   const { services } = useRuntime();
-  const { user, navigate } = useApp();
+  const { user } = useApp();
   const showToast = useToast();
   const formCard = useRef<HTMLElement>(null);
   const formTitle = useRef<HTMLHeadingElement>(null);
@@ -27,7 +26,7 @@ export function AddressesPage() {
   }, [services, user]);
   useEffect(() => { void load(); }, [load]);
 
-  if (!user) return <AccountGate title="Adreslerim" text="Adresleriniz hesabınızda saklanır." onLogin={() => navigate(ROUTES.LOGIN)} />;
+  if (!user) return <AccountGate title="Adreslerim" text="Adresleriniz hesabınızda saklanır." />;
 
   const reset = () => { setEditing(null); setFormKey((current) => current + 1); };
   const run = async (action: () => Promise<unknown>, message: string) => {

@@ -5,13 +5,15 @@ import { authSession, createPkceChallenge, randomUrlSafe } from './authSession';
 import type { CategoryInput, CouponInput, MiranneServices, ProductInput, StoreInfoInput } from './contracts';
 import { ApiError, HttpClient } from './httpClient';
 import { requestHumanToken } from './humanCheck';
-import { shrinkImage } from '../utils/imageUpload';
+import { appendImage } from '../utils/imageUpload';
+import { isUuid } from '../utils/legacyRoutes';
 
 interface MoneyDto { amount?: number; currency?: string }
-interface ImageDto { id?: string; url?: string; altText?: string; displayOrder?: number; isPrimary?: boolean }
+interface ImageVariantDto { url: string; width: number }
+interface ImageDto { id?: string; url?: string; width?: number; height?: number; variants?: ImageVariantDto[]; altText?: string; displayOrder?: number; isPrimary?: boolean }
 interface ProductSizeDto { sizeOptionId?: string; name?: string; description?: string; stockQuantity?: number }
-interface ProductDto { id?: string; name?: string; slug?: string; description?: string; sku?: string; price?: MoneyDto; effectivePrice?: MoneyDto; discountPercentage?: number; stockStatus?: Product['stockStatus']; stockQuantity?: number; sizes?: ProductSizeDto[]; sizeGroupId?: string; categoryId?: string; images?: ImageDto[]; active?: boolean; featured?: boolean }
-interface CategoryDto { id?: string; name?: string; slug?: string; parentId?: string; imageUrl?: string; displayOrder?: number; active?: boolean; featured?: boolean }
+interface ProductDto { id?: string; name?: string; slug?: string; description?: string; material?: string; careInstructions?: string; preparationDays?: number; storePreparationDays?: number; sku?: string; price?: MoneyDto; effectivePrice?: MoneyDto; discountPercentage?: number; stockStatus?: Product['stockStatus']; stockQuantity?: number; sizes?: ProductSizeDto[]; sizeGroupId?: string; categoryId?: string; images?: ImageDto[]; active?: boolean; featured?: boolean }
+interface CategoryDto { id?: string; name?: string; slug?: string; description?: string; parentId?: string; imageUrl?: string; imageWidth?: number; imageHeight?: number; imageVariants?: ImageVariantDto[]; displayOrder?: number; active?: boolean; featured?: boolean }
 interface UserDto { id?: string; email?: string; firstName?: string; lastName?: string; phone?: string; role?: User['role']; enabled?: boolean; createdAt?: string }
 interface AddressDto extends Omit<Address, 'id'> { id?: string }
 interface CartItemDto { productId?: string; productName?: string; sizeOptionId?: string; sizeName?: string; unitPrice?: MoneyDto; quantity?: number; subtotal?: MoneyDto }
@@ -33,16 +35,17 @@ function mapSize(dto: ProductSizeDto): ProductSize {
 
 function mapProduct(dto: ProductDto): Product {
   const images = (dto.images ?? []).map((image, index) => ({
-    id: image.id ?? `${dto.id}-image-${index}`, url: image.url ?? fallbackProductImage, altText: image.altText ?? dto.name ?? '',
+    id: image.id ?? `${dto.id}-image-${index}`, url: image.url ?? fallbackProductImage, width: image.width ?? 0, height: image.height ?? 0, variants: image.variants ?? [], altText: image.altText ?? dto.name ?? '',
     displayOrder: image.displayOrder ?? index, isPrimary: image.isPrimary ?? index === 0,
   }));
   const listPrice = money(dto.price);
   const effectivePrice = money(dto.effectivePrice ?? dto.price);
   return {
     id: dto.id ?? '', slug: dto.slug ?? dto.id ?? '', name: dto.name ?? '', description: dto.description ?? '', sku: dto.sku ?? '',
+    material: dto.material ?? '', careInstructions: dto.careInstructions ?? '', preparationDays: dto.preparationDays ?? 0, storePreparationDays: dto.storePreparationDays ?? 0,
     categoryId: dto.categoryId ?? '', price: effectivePrice.amount,
     originalPrice: effectivePrice.amount < listPrice.amount ? listPrice.amount : undefined, discountPercentage: dto.discountPercentage ? Number(dto.discountPercentage) : undefined, currency: effectivePrice.currency,
-    imageUrl: images.find((image) => image.isPrimary)?.url ?? images[0]?.url ?? fallbackProductImage, images,
+    image: images.find((image) => image.isPrimary) ?? images[0] ?? { url: fallbackProductImage, width: 0, height: 0, variants: [] }, images,
     featured: dto.featured ?? false, active: dto.active ?? true, stockStatus: dto.stockStatus ?? 'OUT_OF_STOCK', stockQuantity: dto.stockQuantity ?? 0,
     sizes: (dto.sizes ?? []).map(mapSize), sizeGroupId: dto.sizeGroupId,
   };
@@ -53,7 +56,8 @@ function mapShippingSettings(dto: ShippingSettingsDto): ShippingSettings {
 }
 
 function mapCategory(dto: CategoryDto): Category {
-  return { id: dto.id ?? '', label: dto.name ?? '', slug: dto.slug ?? dto.id ?? '', parentId: dto.parentId, imageUrl: dto.imageUrl, active: dto.active ?? true, displayOrder: dto.displayOrder ?? 0, featured: dto.featured ?? false };
+  const image = dto.imageUrl ? { url: dto.imageUrl, width: dto.imageWidth ?? 0, height: dto.imageHeight ?? 0, variants: dto.imageVariants ?? [] } : undefined;
+  return { id: dto.id ?? '', label: dto.name ?? '', slug: dto.slug ?? dto.id ?? '', description: dto.description ?? '', parentId: dto.parentId, image, active: dto.active ?? true, displayOrder: dto.displayOrder ?? 0, featured: dto.featured ?? false };
 }
 
 function mapUser(dto: UserDto): User {
@@ -72,7 +76,7 @@ function mapCoupon(dto: CouponDto): Coupon {
 async function categoryRequest({ image, ...data }: CategoryInput): Promise<FormData> {
   const body = new FormData();
   body.append('data', new Blob([JSON.stringify(data)], { type: 'application/json' }));
-  if (image) body.append('image', await shrinkImage(image));
+  if (image) await appendImage(body, 'image', image);
   return body;
 }
 
@@ -145,9 +149,9 @@ export function createHttpServices(environment: RuntimeEnvironment): MiranneServ
 
   const CATEGORIES_PATH = '/api/v1/categories/all';
   const SHIPPING_PATH = '/api/v1/orders/shipping-settings';
-  const productPath = (id: string) => `/api/v1/products/${encodeURIComponent(id)}`;
+  const productPath = (slug: string) => `/api/v1/products/${encodeURIComponent(slug)}`;
   const cartItemPath = (productId: string, sizeOptionId: string) => `/api/v1/cart/items/${productId}/sizes/${sizeOptionId}`;
-  const similarPath = (id: string) => `${productPath(id)}/similar`;
+  const similarPath = (slug: string) => `${productPath(slug)}/similar`;
   const startedRequests = new Map<string, Promise<unknown>>();
   const startRequest = (path: string) => {
     const response = client.request(path, { authenticated: false });
@@ -224,7 +228,8 @@ export function createHttpServices(environment: RuntimeEnvironment): MiranneServ
       changePassword: async (currentPassword, newPassword) => { await client.request('/api/v1/users/me/password', { method: 'PUT', body: json({ currentPassword, newPassword }) }); },
     },
     catalog: {
-      startLoading: (productId) => [CATEGORIES_PATH, SHIPPING_PATH, ...(productId ? [productPath(productId), similarPath(productId)] : [])].forEach(startRequest),
+      // Eski bağlantıdaki ürün ID'si önce belirtece çevrilir (utils/legacyRoutes.ts); onunla istek yapılmaz.
+      startLoading: (productSlug) => [CATEGORIES_PATH, SHIPPING_PATH, ...(productSlug && !isUuid(productSlug) ? [productPath(productSlug), similarPath(productSlug)] : [])].forEach(startRequest),
       getProducts: async (query = {}) => {
         const result = mapPage(await client.request<PageDto<ProductDto>>(`/api/v1/products${queryString(query)}`, { authenticated: false }), mapProduct);
         remember(result.content);
@@ -237,7 +242,7 @@ export function createHttpServices(environment: RuntimeEnvironment): MiranneServ
       },
       getLoadedProduct: (slug) => [...productCache.values()].find((product) => product.slug === slug),
       getProductsByIds,
-      getSimilarProducts: async (id) => remember((await readPublic<ProductDto[]>(similarPath(id))).map(mapProduct)),
+      getSimilarProducts: async (slug) => remember((await readPublic<ProductDto[]>(similarPath(slug))).map(mapProduct)),
       getCategories: async () => (await readPublic<CategoryDto[]>(CATEGORIES_PATH)).map(mapCategory),
     },
     cart: {
@@ -295,14 +300,14 @@ export function createHttpServices(environment: RuntimeEnvironment): MiranneServ
         const { image, ...data } = input;
         const body = new FormData();
         body.append('data', new Blob([json(data)], { type: 'application/json' }));
-        body.append('image', await shrinkImage(image));
+        await appendImage(body, 'image', image);
         return mapProduct(await client.request<ProductDto>('/api/v1/admin/products', { method: 'POST', body }));
       },
       updateProduct: async (id, input) => mapProduct(await client.request<ProductDto>(`/api/v1/admin/products/${id}`, { method: 'PUT', body: json(input) })),
       deleteProduct: async (id) => { await client.request(`/api/v1/admin/products/${id}`, { method: 'DELETE' }); },
       setProductFeatured: async (id, featured) => { await client.request(`/api/v1/admin/products/${id}/featured`, { method: 'PATCH', body: json({ featured }) }); },
       updateStock: async (id, sizes, expectedStockBySize, status) => { await client.request(`/api/v1/admin/products/${id}/stock`, { method: 'PATCH', body: json({ ...sizes, expectedStockBySize, status }) }); return services.admin.getProduct(id); },
-      uploadProductImage: async (id, file, altText) => { const body = new FormData(); body.append('file', await shrinkImage(file)); await client.request(`/api/v1/admin/products/${id}/images${queryString({ altText })}`, { method: 'POST', body }); return services.admin.getProduct(id); },
+      uploadProductImage: async (id, file, altText) => { const body = new FormData(); await appendImage(body, 'file', file); await client.request(`/api/v1/admin/products/${id}/images${queryString({ altText })}`, { method: 'POST', body }); return services.admin.getProduct(id); },
       deleteProductImage: async (id, imageId) => { await client.request(`/api/v1/admin/products/${id}/images/${imageId}`, { method: 'DELETE' }); },
       setPrimaryImage: async (id, imageId) => { await client.request(`/api/v1/admin/products/${id}/images/${imageId}/primary`, { method: 'PATCH' }); return services.admin.getProduct(id); },
       updateImageAltText: async (id, imageId, altText) => { await client.request(`/api/v1/admin/products/${id}/images/${imageId}/alt-text`, { method: 'PATCH', body: json({ altText }) }); return services.admin.getProduct(id); },

@@ -1,21 +1,17 @@
 /* Giriş, kayıt, şifre */
 .auth-page { padding: var(--space-7) 20px var(--space-8); }
-.auth-card, .register-teaser { max-width: 460px; margin-right: auto; margin-left: auto; }
-.auth-card > p, .register-teaser p { color: var(--color-muted); }
+.auth-card { max-width: 460px; margin-right: auto; margin-left: auto; }
+.auth-card > p { color: var(--color-muted); }
 .auth-card > .page-error { color: var(--color-danger); }
 .auth-card form { display: grid; gap: var(--space-4); margin-top: var(--space-5); }
 .auth-card form .primary-button { margin-top: var(--space-2); }
-.auth-resend, .auth-forgot { justify-self: start; }
-.oauth-login-actions { display: grid; gap: var(--space-3); margin-top: var(--space-5); }
-.oauth-login-actions small { color: var(--color-muted); font-size: var(--text-sm); }
-.register-teaser { margin-top: var(--space-7); padding: var(--space-5); border-radius: var(--radius-card); background: var(--color-mist); }
-.register-teaser h2 { margin-bottom: var(--space-2); }
+.auth-resend { justify-self: start; }
 
 /* Hesabım */
 .profile-layout { display: grid; gap: var(--space-6); align-items: start; }
 .profile-menu { border-top: 1px solid var(--color-line); }
-.profile-menu button { display: flex; width: 100%; min-height: 56px; align-items: center; justify-content: space-between; padding: 0 var(--space-2); border: 0; border-bottom: 1px solid var(--color-line); background: transparent; font-size: var(--text-md); font-weight: 600; cursor: pointer; }
-.profile-menu button:hover { background: var(--color-mist); }
+.profile-menu :is(a, button) { display: flex; width: 100%; min-height: 56px; align-items: center; justify-content: space-between; padding: 0 var(--space-2); border: 0; border-bottom: 1px solid var(--color-line); background: transparent; color: inherit; font-size: var(--text-md); font-weight: 600; text-decoration: none; cursor: pointer; }
+.profile-menu :is(a, button):hover { background: var(--color-mist); }
 .profile-forms { display: grid; min-width: 0; gap: var(--space-5); }
 .form-field input[readonly] { border-color: var(--color-line); background: var(--color-mist); color: var(--color-muted); }
 

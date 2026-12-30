@@ -1,11 +1,13 @@
-import { PRODUCT_DETAIL_PREFIX } from '../constants/app';
+import { CATEGORY_PREFIX, PRODUCT_DETAIL_PREFIX, ROUTES } from '../constants/app';
+import { pathOf } from './routes';
 
 /** layout.css içindeki geçiş kurallarıyla aynı addır. */
 const PHOTO_NAME = 'product-photo';
 const GALLERY_PHOTO = '.gallery-strip, .gallery > .detail-image';
 
-const pathOf = (route: string): string => route.split(/[?#]/)[0];
-const cardPhoto = (path: string): string => `.product-card-link[href="#${CSS.escape(path)}"] .product-image-wrap`;
+/** Bütün ürünler ve kategoriler aynı liste sayfasıdır; aralarında geçiş animasyonu oynatılmaz. */
+const pageOf = (path: string): string => (path.startsWith(CATEGORY_PREFIX) ? ROUTES.PRODUCTS : path);
+const cardPhoto = (path: string): string => `.product-card-link[href="${CSS.escape(path)}"] .product-image-wrap`;
 
 function findOnScreen(selector: string): HTMLElement | undefined {
   return [...document.querySelectorAll<HTMLElement>(selector)].find((element) => {
@@ -14,12 +16,14 @@ function findOnScreen(selector: string): HTMLElement | undefined {
   });
 }
 
-interface PhotoPlace { x: number; y: number; width: number; height: number; scale: number; radius: string }
+interface PhotoPlace { x: number; y: number; width: number; height: number; photoWidth: number; radius: string }
 
-/** Fotoğraf çerçevesinin yeri ve içindeki resmin ölçeği; `object-fit: cover` ve üzerine gelince büyüme hesaba katılır. */
+/** Fotoğraf çerçevesinin yeri ve içindeki resmin kırpılmamış genişliği; `object-fit: cover` ve üzerine gelince büyüme hesaba katılır. */
 function measurePhoto(photo: HTMLElement): PhotoPlace | undefined {
   const image = photo.querySelector('img');
-  if (!image?.naturalWidth) return undefined;
+  // Yeni sayfanın istediği boy henüz inmediyse oran, etikette yazan ölçülerden alınır.
+  const ratio = image?.naturalWidth ? image.naturalWidth / image.naturalHeight : Number(image?.getAttribute('width')) / Number(image?.getAttribute('height'));
+  if (!image || !(ratio > 0)) return undefined;
   const { left, top, width, height } = photo.getBoundingClientRect();
   const shown = image.getBoundingClientRect();
   return {
@@ -27,7 +31,7 @@ function measurePhoto(photo: HTMLElement): PhotoPlace | undefined {
     y: top + height / 2,
     width,
     height,
-    scale: Math.max(shown.width / image.naturalWidth, shown.height / image.naturalHeight),
+    photoWidth: Math.max(shown.width, shown.height * ratio),
     radius: getComputedStyle(photo).borderRadius,
   };
 }
@@ -38,7 +42,7 @@ function measurePhoto(photo: HTMLElement): PhotoPlace | undefined {
  * meşgulken de takılmaz.
  */
 function movePhoto(from: PhotoPlace, to: PhotoPlace): void {
-  const growth = to.scale / from.scale;
+  const growth = to.photoWidth / from.photoWidth;
   const frameWidth = (from.width * growth) / to.width;
   const frameHeight = (from.height * growth) / to.height;
   const play = (layer: string, keyframes: PropertyIndexedKeyframes) => document.documentElement.animate(
@@ -66,7 +70,7 @@ function movePhoto(from: PhotoPlace, to: PhotoPlace): void {
 export function changePage(from: string, to: string, update: () => void, animate = true): void {
   const [fromPath, toPath] = [pathOf(from), pathOf(to)];
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (!animate || fromPath === toPath || reducedMotion || !document.startViewTransition) { update(); return; }
+  if (!animate || pageOf(fromPath) === pageOf(toPath) || reducedMotion || !document.startViewTransition) { update(); return; }
 
   const named: HTMLElement[] = [];
   const namePhoto = (photo?: HTMLElement) => {

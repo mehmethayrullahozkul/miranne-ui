@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { PageTitle } from '../components/PageTitle';
-import { PrimaryButton } from '../components/PrimaryButton';
+import { PrimaryLink } from '../components/PrimaryButton';
 import { ListSkeleton } from '../components/Skeleton';
 import { ROUTES } from '../constants/app';
 import { useApp } from '../hooks/useApp';
@@ -8,7 +8,7 @@ import { useStoreInfo } from '../hooks/useStoreInfo';
 import { phoneHref } from '../utils/phone';
 
 export function ContactPage() {
-  const { data, navigate } = useApp();
+  const { data } = useApp();
   const { info, error } = useStoreInfo();
   if (!data) return null;
   const copy = data.content.contact;
@@ -30,7 +30,7 @@ export function ContactPage() {
       </>}
       <section className="info-callout">
         <p>{copy.trackingHint}</p>
-        <PrimaryButton variant="secondary" fullWidth={false} onClick={() => navigate(ROUTES.TRACK_ORDER)}>{copy.trackingAction}</PrimaryButton>
+        <PrimaryLink variant="secondary" fullWidth={false} to={ROUTES.TRACK_ORDER}>{copy.trackingAction}</PrimaryLink>
       </section>
     </main>
   );

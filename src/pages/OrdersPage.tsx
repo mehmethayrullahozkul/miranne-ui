@@ -10,7 +10,7 @@ import type { Order } from '../models';
 
 export function OrdersPage() {
   const { services } = useRuntime();
-  const { user, navigate } = useApp();
+  const { user } = useApp();
   const [items, setItems] = useState<Order[] | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -18,14 +18,14 @@ export function OrdersPage() {
     void services.orders.list(0, 100).then((page) => setItems(page.content)).catch((e) => setError(e instanceof Error ? e.message : 'Siparişler yüklenemedi.'));
   }, [services, user]);
 
-  if (!user) return <AccountGate title="Siparişlerim" text="Üye olmadan verdiğiniz siparişlere Sipariş takibi sayfasından ulaşabilirsiniz." onLogin={() => navigate(ROUTES.LOGIN)} />;
+  if (!user) return <AccountGate title="Siparişlerim" text="Üye olmadan verdiğiniz siparişlere Sipariş takibi sayfasından ulaşabilirsiniz." />;
   return (
     <main className="account-page">
       <PageTitle title="Siparişlerim" subtitle={items ? `${items.length} sipariş` : undefined} />
       {error ? <p className="page-error" role="alert">{error}</p>
         : !items ? <ListSkeleton label="Siparişler yükleniyor" />
         : items.length ? <section className="order-list">{items.map((order) => <OrderCard key={order.id} order={order} />)}</section>
-        : <EmptyState title="Henüz siparişiniz yok" text="Verdiğiniz siparişlerin durumunu buradan izleyebilirsiniz." actionLabel="Ürünlere bak" onAction={() => navigate(ROUTES.PRODUCTS)} />}
+        : <EmptyState title="Henüz siparişiniz yok" text="Verdiğiniz siparişlerin durumunu buradan izleyebilirsiniz." actionLabel="Ürünlere bak" actionRoute={ROUTES.PRODUCTS} />}
     </main>
   );
 }

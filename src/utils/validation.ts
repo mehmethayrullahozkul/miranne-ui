@@ -32,7 +32,7 @@ const password: Rule = (value) => {
 };
 
 const addressRules = {
-  title: requiredText(100), phone, city: requiredText(100), district: requiredText(100),
+  phone, city: requiredText(100), district: requiredText(100),
   neighborhood: optionalText(100), addressLine: requiredText(), postalCode: optionalText(10),
 };
 
@@ -40,7 +40,7 @@ export const registerRules = { firstName: requiredText(100), lastName: requiredT
 export const passwordRules = { password };
 export const changePasswordRules = { current: requiredText(), password };
 export const profileRules = { firstName: requiredText(100), lastName: requiredText(100), phone };
-export const savedAddressRules = { ...addressRules, fullName: requiredText(200) };
+export const savedAddressRules = { ...addressRules, title: requiredText(100), fullName: requiredText(200) };
 export const guestCheckoutRules = { ...addressRules, firstName: requiredText(100), lastName: requiredText(100), email };
 
 /** Yalnızca hatalı alanları içerir; boş nesne formun geçerli olduğu anlamına gelir. */

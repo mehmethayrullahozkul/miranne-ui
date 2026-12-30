@@ -1,16 +1,14 @@
-# Tek giriş noktası, iki site: arayüz (mağaza + admin) ve API. Backend'e yalnızca API adresinden ulaşılır.
-# SITE_ADDRESS, API_ADDRESS
-#   VPS:   miranne.shop, www.miranne.shop, admin.miranne.shop ve api.miranne.shop
-#          -> Caddy HTTPS sertifikalarını kendisi alır ve yeniler
-#   Yerel: :80 ve :8080 -> yalnızca HTTP
+# Tek giriş noktası: mağaza, yönetim paneli ve API. Backend'e yalnızca buradan ulaşılır.
+# SITE_ADDRESS   VPS: miranne.shop         Yerel: :80
+# ADMIN_ADDRESS  VPS: admin.miranne.shop   Yerel: :81
+# API_ADDRESS    VPS: api.miranne.shop     Yerel: :8080
+# WWW_ADDRESS    VPS: www.miranne.shop     Yerel: verilmez
+# Alan adı verilince Caddy HTTPS sertifikasını kendisi alır ve yeniler; :80 gibi bir port yalnızca HTTP dinler.
 # Mağaza mı admin mi açılacağına ve hangi API'nin çağrılacağına tarayıcıdaki adres karar verir (config/app-config.json).
 
-# İki sitenin ortak ayarları
-(common) {
-	encode zstd gzip
-
-	# Güvenlik başlıkları; defer ile backend'in yanıtlarına da en son uygulanır.
-	# HSTS tarayıcılar tarafından yalnızca HTTPS'te dikkate alınır, yerel HTTP denemesini etkilemez.
+# Güvenlik başlıkları; defer ile backend'in yanıtlarına da en son uygulanır.
+# HSTS tarayıcılar tarafından yalnızca HTTPS'te dikkate alınır, yerel HTTP denemesini etkilemez.
+(security_headers) {
 	header {
 		defer
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
@@ -21,6 +19,13 @@
 		-Server
 		-X-Powered-By
 	}
+}
+
+# Bütün sitelerin ortak ayarları
+(common) {
+	encode zstd gzip
+
+	import security_headers
 
 	# İstenen adresi ya da metodu başlıkla değiştirme denemeleri. Uygulama bunları kullanmaz, normal tarayıcı göndermez.
 	@override not {
@@ -38,34 +43,18 @@
 	}
 }
 
-# API: backend yolları backend'e gider, gerisi 404 döner.
-{$API_ADDRESS} {
-	import common
-
-	@backend path /api /api/* /oauth2 /oauth2/* /.well-known/*
-	handle @backend {
-		# Caddy, ziyaretçinin gönderdiği X-Forwarded-For/-Proto/-Host değerlerini atar ve gerçek bağlantınınkini yazar.
-		# Backend'in rate limit'i bu IP'ye göre çalışır; bunun için FORWARD_HEADERS_STRATEGY=native olmalı.
-		# trusted_proxies eklenirse Caddy, orada yazan adreslerden gelen değerlere güvenir.
-		reverse_proxy {$BACKEND_ADDRESS:backend:8080} {
-			# Gönderilmezse Tomcat portu 80/443 varsayar ve girişten sonra portsuz adrese (localhost:8080 yerine localhost) yönlendirir.
-			# Adreste port yoksa (VPS) boş gider, varsayılan geçerli kalır.
-			header_up X-Forwarded-Port {http.request.port}
-			header_up X-Real-Ip {remote_host}
-			header_up -Forwarded
-		}
-	}
-
-	handle {
-		respond 404
-	}
+# Backend'e giden isteğin ortak başlıkları
+(backend_headers) {
+	# Gönderilmezse Tomcat portu 80/443 varsayar ve girişten sonra portsuz adrese (localhost:8080 yerine localhost) yönlendirir.
+	# Adreste port yoksa (VPS) boş gider, varsayılan geçerli kalır.
+	header_up X-Forwarded-Port {http.request.port}
+	header_up X-Real-Ip {remote_host}
+	header_up -Forwarded
 }
 
-# Arayüz: yüklenen görseller diskten, geri kalan her şey statik build'den.
-{$SITE_ADDRESS} {
-	import common
-
-	# API bu adreste değil; yanlış adrese gelen istek index.html yerine açık bir hata alsın.
+# Mağaza ve yönetim panelinin dosyaları
+(app_files) {
+	# API bu adreste değil; yanlış adrese gelen istek sayfa yerine açık bir hata alsın.
 	@api path /api /api/* /oauth2 /oauth2/* /.well-known/*
 	handle @api {
 		respond 404
@@ -82,14 +71,136 @@
 		file_server
 	}
 
-	handle {
-		root * /srv
+	root * /srv
+	@file {
+		file
+		not path */
+	}
+	handle @file {
 		# Vite dosya adlarına içerik özeti eklediği için /assets kalıcı önbelleğe alınabilir.
 		@hashed path /assets/*
 		header @hashed Cache-Control "public, max-age=31536000, immutable"
 		@other not path /assets/*
 		header @other Cache-Control "no-cache"
-		try_files {path} /index.html
 		file_server
 	}
+	# Yeni sürümde silinen dosya yerine sayfa dönerse tarayıcı onu kod diye bir yıl saklar.
+	handle /assets/* {
+		respond 404
+	}
+}
+
+# Etiketleri doldurulmamış index.html; sayfayı tarayıcıda uygulama çizer.
+(app_shell) {
+	header Cache-Control "no-cache"
+	rewrite * /index.html
+	file_server
+}
+
+# API: backend yolları backend'e gider, gerisi 404 döner.
+{$API_ADDRESS} {
+	import common
+	header X-Robots-Tag "noindex, nofollow"
+
+	@backend path /api /api/* /oauth2 /oauth2/* /.well-known/*
+	handle @backend {
+		# Caddy, ziyaretçinin gönderdiği X-Forwarded-For/-Proto/-Host değerlerini atar ve gerçek bağlantınınkini yazar.
+		# Backend'in rate limit'i bu IP'ye göre çalışır; bunun için FORWARD_HEADERS_STRATEGY=native olmalı.
+		# trusted_proxies eklenirse Caddy, orada yazan adreslerden gelen değerlere güvenir.
+		reverse_proxy {$BACKEND_ADDRESS:backend:8080} {
+			import backend_headers
+		}
+	}
+
+	handle {
+		respond 404
+	}
+}
+
+# Mağaza: dosyalar ve yüklenen görseller diskten, sayfalar backend'den.
+{$SITE_ADDRESS} {
+	import common
+	import app_files
+
+	# Adresin sorgusunda giriş kodu ve şifre sıfırlama kodu vardır; backend'e ve loglarına gitmesin.
+	@secret_query path /callback /callback/* /reset-password /reset-password/*
+	handle @secret_query {
+		header X-Robots-Tag "noindex"
+		import app_shell
+	}
+
+	# `/storefront/../actuator` gibi bir adresle backend'in dışarı kapalı yollarına çıkılamasın.
+	@parent_path `{path}.contains("..")`
+	handle @parent_path {
+		respond 400
+	}
+
+	handle /sitemap.xml {
+		reverse_proxy {$BACKEND_ADDRESS:backend:8080} {
+			rewrite /storefront/sitemap.xml
+			import backend_headers
+		}
+	}
+
+	# Sayfalar backend'den gelir: index.html'e o sayfanın başlığını ve arama motoru etiketlerini yazar, olmayan sayfada 404 döner.
+	@page method GET HEAD
+	handle @page {
+		reverse_proxy {$BACKEND_ADDRESS:backend:8080} {
+			rewrite /storefront{uri}
+			import backend_headers
+			# Backend yavaşsa ziyaretçi beklemez, mağaza etiketsiz açılır.
+			transport http {
+				dial_timeout 1s
+				response_header_timeout 3s
+			}
+			@unusable status 401 403 429 5xx
+			handle_response @unusable {
+				import app_shell
+			}
+		}
+	}
+	handle {
+		respond 405
+	}
+
+	# Backend'e ulaşılamadı ya da yanıtı gecikti.
+	handle_errors 502 503 504 {
+		import security_headers
+		@failed_page not path /sitemap.xml
+		handle @failed_page {
+			root * /srv
+			header Cache-Control "no-cache"
+			rewrite * /index.html
+			file_server {
+				status 200
+			}
+		}
+		# Arama motoru site haritasını sonra yeniden ister.
+		handle {
+			respond 503
+		}
+	}
+}
+
+# Yönetim paneli backend'den sayfa istemez ve arama sonuçlarında görünmez.
+{$ADMIN_ADDRESS} {
+	import common
+	header X-Robots-Tag "noindex, nofollow"
+	import app_files
+	handle {
+		import app_shell
+	}
+}
+
+# Aynı sayfa iki adreste görünmesin.
+{$WWW_ADDRESS:http://www.localhost} {
+	import common
+	redir https://miranne.shop{uri} permanent
+}
+
+# Backend, dolduracağı index.html'i buradan okur. Yalnızca container ağı içindir; bu port dışarı açılmaz.
+http://:2080 {
+	root * /srv
+	rewrite * /index.html
+	file_server
 }

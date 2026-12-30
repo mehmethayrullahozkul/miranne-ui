@@ -18,7 +18,7 @@ export function EmailCodeField({ id, email, sentAt, code, error, resending, onCo
   return (
     <div className="email-code">
       <p><b>{email}</b> {copy.codeSentTo}</p>
-      <FormField id={id} label={copy.verificationCode} inputMode="numeric" autoComplete="one-time-code" maxLength={EMAIL_CODE.length} value={code} error={error}
+      <FormField required id={id} label={copy.verificationCode} inputMode="numeric" autoComplete="one-time-code" maxLength={EMAIL_CODE.length} value={code} error={error}
         hint={validSeconds > 0 ? `${copy.codeTimeLeft} ${formatSeconds(validSeconds)}` : copy.codeExpired}
         onChange={(event) => onCodeChange(event.target.value.replace(/\D/g, ''))} />
       {resendSeconds > 0

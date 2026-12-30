@@ -32,7 +32,7 @@ export function LegalPage({ slug }: { slug: string }) {
   if (!data) return null;
   const copy = data.content.legal;
   if (error || !type) return <main className="info-page"><PageTitle title={copy.errorTitle} /><p className="page-error" role="alert">{error || copy.notFound}</p></main>;
-  if (!text) return <main className="info-page"><ListSkeleton label={copy.loading} /></main>;
+  if (!text) return <main className="info-page" aria-busy="true"><ListSkeleton label={copy.loading} /></main>;
 
   return (
     <main className="info-page">

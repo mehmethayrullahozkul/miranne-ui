@@ -1,4 +1,5 @@
-import type { InputHTMLAttributes, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
+import { useState, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { Icon } from './Icon';
 import { PhoneInput } from './PhoneInput';
 
 interface FieldProps {
@@ -28,6 +29,21 @@ export function FormField({ label, hint, error, id, className = '', ...props }: 
   );
 }
 
+/** Yazılan şifreyi gösterip gizleyen düğmeli alan. */
+export function PasswordField({ label, hint, error, id, ...props }: Omit<FormFieldProps, 'type' | 'className'>) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="form-field">
+      <label htmlFor={id}>{label}</label>
+      <div className="password-input">
+        <input id={id} type={shown ? 'text' : 'password'} autoCapitalize="none" spellCheck={false} aria-invalid={Boolean(error)} aria-describedby={describedBy({ id, hint, error })} {...props} />
+        <button type="button" className="icon-button" aria-label={`Göster: ${label}`} aria-pressed={shown} onClick={() => setShown(!shown)}><Icon name={shown ? 'eyeOff' : 'eye'} size={20} /></button>
+      </div>
+      <FieldError id={id} hint={hint} error={error} />
+    </div>
+  );
+}
+
 export function SelectField({ label, hint, error, id, className = '', ...props }: SelectFieldProps) {
   return (
     <div className={`form-field ${className}`}>
@@ -48,7 +64,7 @@ export function TextAreaField({ label, hint, error, id, className = '', ...props
   );
 }
 
-interface PhoneFieldProps { id: string; label: string; value: string; error?: string; onValueChange: (value: string) => void }
+interface PhoneFieldProps { id: string; label: string; value: string; error?: string; required?: boolean; onValueChange: (value: string) => void }
 
 export function PhoneField({ id, label, error, ...props }: PhoneFieldProps) {
   return (

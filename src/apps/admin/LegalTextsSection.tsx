@@ -7,12 +7,14 @@ import { useToast } from '../../context/ToastContext';
 import type { LegalText } from '../../models';
 import { formatDateTime } from '../../utils/formatters';
 import { useForm, useLoad } from './adminHooks';
-import { adminHref } from './adminRoute';
+import { adminHref, listHref } from './adminRoute';
 import { legalTextRules } from './adminRules';
 import { AdminHeader, Loaded, Panel } from './adminUi';
 
 const TYPES = Object.keys(LEGAL_SLUGS) as LegalTextType[];
 const ACCEPTED_WITH_ORDER: LegalTextType[] = ['PRE_INFORMATION', 'DISTANCE_SALES'];
+/** Hazırlık süresinin yazdığı metinler. */
+const WITH_PREPARATION_DAYS: LegalTextType[] = [...ACCEPTED_WITH_ORDER, 'RETURNS'];
 const versionText = ({ version, publishedAt }: LegalText) => `Sürüm ${version}, ${formatDateTime(publishedAt)}`;
 
 export function LegalTextsSection() {
@@ -68,6 +70,7 @@ function LegalTextForm({ text, onSaved }: { text: LegalText; onSaved: (text: Leg
     <form className="admin-form" ref={form} noValidate onSubmit={(event) => void save(event)}>
       <TextAreaField id="legal-body" className="wide" label="Metin" rows={24} maxLength={50000} hint="Başlık satırını “## ” ile başlatın, paragrafları boş satırla ayırın. Doldurulacak yerleri köşeli parantezle gösterebilirsiniz" {...field('body')} />
       <p className="admin-note wide">{ACCEPTED_WITH_ORDER.includes(text.type) ? 'Müşteri bu metni ödeme sayfasında onaylar ve sipariş e-postasında alır. Değişiklik eski siparişlerde onaylanan metni değiştirmez.' : 'Kaydettiğiniz metin mağazada hemen görünür.'}</p>
+      {WITH_PREPARATION_DAYS.includes(text.type) && <p className="admin-note wide">Bu metindeki hazırlık süresi, <a href={listHref('store')}>Mağaza bilgileri</a> bölümündeki süreyle aynı olmalıdır.</p>}
       <PrimaryButton fullWidth={false} disabled={saving}>{saving ? 'Yayımlanıyor' : 'Yeni sürümü yayımla'}</PrimaryButton>
     </form>
   );

@@ -1,13 +1,15 @@
 import { useState, type FormEvent } from 'react';
 import { DocumentTitle } from '../components/DocumentTitle';
-import { FormField } from '../components/FormField';
+import { FormField, PasswordField } from '../components/FormField';
+import { Link } from '../components/Link';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { ROUTES } from '../constants/app';
 import { useApp } from '../hooks/useApp';
+import { focusFirstInvalid } from '../utils/pageFocus';
 import { hasErrors, isNonEmpty, passwordRules, validate, type FieldErrors } from '../utils/validation';
 
 export function ResetPasswordPage() {
-  const { data, navigate, submitReset } = useApp();
+  const { data, submitReset } = useApp();
   const [code, setCode] = useState(() => new URLSearchParams(window.location.search).get('token') ?? '');
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
@@ -22,7 +24,7 @@ export function ResetPasswordPage() {
     if (!isNonEmpty(code)) nextErrors.code = copy.requiredField;
     if (password !== confirmation) nextErrors.confirmation = copy.passwordMismatch;
     setErrors(nextErrors); setSubmitError('');
-    if (hasErrors(nextErrors)) return;
+    if (hasErrors(nextErrors)) { focusFirstInvalid(event.currentTarget); return; }
     setSubmitting(true);
     try { await submitReset(password, code.trim()); }
     catch (caught) { setSubmitError(caught instanceof Error ? caught.message : 'Şifre güncellenemedi.'); }
@@ -33,10 +35,10 @@ export function ResetPasswordPage() {
       <h1>{copy.resetTitle}</h1><p>{copy.resetSubtitle}</p>
       {submitError && <p className="page-error" role="alert">{submitError}</p>}
       <form onSubmit={submit} noValidate>
-        <FormField id="reset-code" label={copy.resetCode} autoComplete="one-time-code" value={code} error={errors.code} onChange={(e) => setCode(e.target.value)} />
-        <FormField id="reset-password" type="password" label={copy.newPassword} autoComplete="new-password" value={password} error={errors.password} onChange={(e) => setPassword(e.target.value)} />
-        <FormField id="reset-confirmation" type="password" label={copy.passwordConfirmation} autoComplete="new-password" value={confirmation} error={errors.confirmation} onChange={(e) => setConfirmation(e.target.value)} />
-        <button className="text-link auth-resend" type="button" onClick={() => navigate(ROUTES.FORGOT_PASSWORD)}>{copy.resendCode}</button>
+        <FormField required id="reset-code" label={copy.resetCode} autoComplete="one-time-code" value={code} error={errors.code} onChange={(e) => setCode(e.target.value)} />
+        <PasswordField required id="reset-password" hint={copy.passwordRule} label={copy.newPassword} autoComplete="new-password" value={password} error={errors.password} onChange={(e) => setPassword(e.target.value)} />
+        <PasswordField required id="reset-confirmation" label={copy.passwordConfirmation} autoComplete="new-password" value={confirmation} error={errors.confirmation} onChange={(e) => setConfirmation(e.target.value)} />
+        <Link className="text-link auth-resend" to={ROUTES.FORGOT_PASSWORD}>{copy.resendCode}</Link>
         <PrimaryButton disabled={submitting}>{copy.sendAction}</PrimaryButton>
       </form>
     </section></main>

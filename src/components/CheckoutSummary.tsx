@@ -3,9 +3,11 @@ import type { CouponState } from '../hooks/useCoupon';
 import { useApp } from '../hooks/useApp';
 import { cartItemKey, payableTotal } from '../utils/cart';
 import { formatCurrency } from '../utils/formatters';
+import { PHOTO_FRAMES } from '../utils/photoFrames';
 import { shippingCost } from '../utils/shipping';
 import { CouponField } from './CouponField';
 import { OrderTotals } from './OrderTotals';
+import { Photo } from './Photo';
 import { PrimaryButton } from './PrimaryButton';
 
 export const CHECKOUT_ERROR_ID = 'checkout-error';
@@ -25,7 +27,7 @@ export function CheckoutSummary({ coupon, error, submitting, disabled, onLogin, 
       <ul className="checkout-items">
         {cartItems.map(({ product, size, quantity }) => (
           <li key={cartItemKey({ product, size })}>
-            <img src={product.imageUrl} alt="" />
+            <Photo image={product.image} frame={PHOTO_FRAMES.checkoutItem} alt="" />
             <span>{product.name}<small>{cart.size}: {size.name}, {quantity} {cart.quantity}</small></span>
             <b>{formatCurrency(product.price * quantity)}</b>
           </li>

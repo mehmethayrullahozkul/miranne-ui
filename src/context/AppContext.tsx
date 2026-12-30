@@ -1,14 +1,18 @@
 import { createContext, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { LEGAL_PREFIX, PASSWORD_CHANGED_LOGIN, PRODUCT_DETAIL_PREFIX, ROUTES } from '../constants/app';
+import { AUTH_ROUTES, CATEGORY_PREFIX, PASSWORD_CHANGED, ROUTES } from '../constants/app';
 import { content, createMenuItems } from '../content/storefrontContent';
-import type { AppBootstrap, CartItem, Product, ProductCategory, ProductSize, RegisterPayload, User } from '../models';
+import type { AppBootstrap, CartItem, Category, Product, ProductSize, RegisterPayload, User } from '../models';
 import type { MiranneServices } from '../services/contracts';
 import { ApiError } from '../services/httpClient';
 import { cartItemKey } from '../utils/cart';
+import { ALL_PRODUCTS_ID } from '../utils/categories';
 import { clearCheckoutDraft } from '../utils/checkoutDraft';
-import { focusPage } from '../utils/pageFocus';
+import { isUuid, legacyRouteOf, resolveLegacyIds } from '../utils/legacyRoutes';
+import { focusPage, scrollMotion } from '../utils/pageFocus';
 import { changePage } from '../utils/pageTransition';
+import { pathOf, slugOf } from '../utils/routes';
+import { removeServerTags } from '../utils/serverTags';
 import { isSellable } from '../utils/stock';
 import { useRuntime } from './RuntimeContext';
 
@@ -16,7 +20,10 @@ const GUEST_CART_KEY = 'miranne.guest-cart';
 
 interface AppContextValue {
   data: AppBootstrap | null; loading: boolean; error: string | null; route: string; drawerOpen: boolean;
-  selectedCategory: ProductCategory; cartItems: CartItem[]; cartCount: number; cartTotal: number; user: User | null;
+  /** Adresi açık olan ana ya da alt kategori. */
+  openCategory?: Category;
+  /** Menülerde seçili görünen ana kategorinin ID'si; ürün listesi dışında boştur. */
+  selectedCategory?: string; cartItems: CartItem[]; cartCount: number; cartTotal: number; user: User | null;
   /** Açık sayfada oturum sona erdi; giriş yapılana ya da uyarı kapatılana kadar doğrudur. */
   sessionExpired: boolean; dismissSessionExpired: () => void;
   navigate: (route: string) => void;
@@ -27,23 +34,38 @@ interface AppContextValue {
   clearCart: () => Promise<void>;
   /** Sayfa açıkken değişmiş olabilecek kargo ücretini ve sepetteki ürün fiyatlarını yeniden yükler. */
   refreshPrices: () => Promise<void>;
-  retryBootstrap: () => Promise<void>; loginUser: (returnTo?: string) => Promise<void>; completeLogin: () => Promise<string>;
+  retryBootstrap: () => Promise<void>;
+  /** Giriş formunu açar. `returnTo` verilmezse girişten sonra açık sayfaya dönülür. */
+  loginUser: (returnTo?: string) => Promise<void>; completeLogin: () => Promise<string>;
   registerUser: (payload: RegisterPayload) => Promise<void>; requestReset: (email: string) => Promise<void>;
   submitReset: (password: string, token: string) => Promise<void>;
   updateProfile: (payload: Pick<User, 'firstName' | 'lastName' | 'phone'>) => Promise<void>; logout: () => Promise<void>;
-  /** Şifreyi değiştirir, oturumu kapatır ve giriş sayfasını açar. */
+  /** Şifreyi değiştirir, oturumu kapatır ve yeniden giriş isteyen sayfayı açar. */
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
 }
 
 export const AppContext = createContext<AppContextValue | undefined>(undefined);
-export function getRouteFromHash(): string { return window.location.hash.replace(/^#/, '') || ROUTES.HOME; }
+/** Tarayıcıdaki adres. Eski `#` adresi ve sondaki fazla `/`, geçmişe yeni kayıt eklemeden bugünkü adresle değiştirilir. */
+export function readRoute(): string {
+  const { pathname, search, hash } = window.location;
+  const shown = `${pathname}${search}${hash}`;
+  const path = pathname.replace(/\/{2,}/g, '/').replace(/(.)\/$/, '$1');
+  const route = legacyRouteOf(window.location) ?? `${path}${search}${hash}`;
+  if (route !== shown) window.history.replaceState(window.history.state, '', route);
+  return route;
+}
 const scroller = () => document.querySelector('.app-scroll');
+/** Adreste `#about` gibi bir bölüm varsa oraya kaydırır. */
+function scrollToAnchor(route: string, behavior: ScrollBehavior): boolean {
+  const anchor = route.split('#')[1];
+  if (anchor) document.getElementById(anchor)?.scrollIntoView({ behavior });
+  return Boolean(anchor);
+}
 interface GuestCartRow { productId: string; sizeOptionId: string; quantity: number }
-const UUID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 function readGuestCartRows(): GuestCartRow[] {
   try {
     const rows = JSON.parse(localStorage.getItem(GUEST_CART_KEY) ?? '[]') as GuestCartRow[];
-    return rows.filter((row) => UUID_PATTERN.test(row.productId) && UUID_PATTERN.test(row.sizeOptionId));
+    return rows.filter((row) => isUuid(row.productId) && isUuid(row.sizeOptionId));
   } catch { return []; }
 }
 /** Artık satışta olmayan ürünler ve ölçüler sepete alınmaz. */
@@ -65,17 +87,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<AppBootstrap | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [route, setRoute] = useState(getRouteFromHash);
+  const [route, setRoute] = useState(readRoute);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [user, setUser] = useState<User | null>(null);
   const [sessionExpired, setSessionExpired] = useState(false);
 
+  const firstRoute = useRef(route);
+  useEffect(() => { if (route !== firstRoute.current) removeServerTags(); }, [route]);
+  const currentRoute = useRef(route);
+  const replaceRoute = useCallback((nextRoute: string) => {
+    window.history.replaceState(window.history.state, '', nextRoute);
+    currentRoute.current = nextRoute;
+    setRoute(nextRoute);
+  }, []);
+
   const retryBootstrap = useCallback(async () => {
     setLoading(true); setError(null);
     try {
       const [categories, shipping] = await Promise.all([services.catalog.getCategories(), services.orders.getShippingSettings()]);
-      const allCategories = [{ id: 'all', label: 'Tüm ürünler', slug: 'all', active: true, displayOrder: 0, featured: false }, ...categories.filter((item) => !item.parentId)];
+      const allCategories = [{ id: ALL_PRODUCTS_ID, label: 'Tüm ürünler', slug: '', description: '', active: true, displayOrder: 0, featured: false }, ...categories.filter((item) => !item.parentId)];
+      const resolvedRoute = await resolveLegacyIds(currentRoute.current, categories, services.catalog.getProductsByIds);
+      if (resolvedRoute !== currentRoute.current) replaceRoute(resolvedRoute);
       setData({ categories: allCategories, subcategories: categories.filter((item) => item.parentId), menuItems: createMenuItems(allCategories), content: { ...content, brandName: environment.config.brandName }, shipping });
       if (services.auth.isAuthenticated()) {
         try {
@@ -91,7 +124,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       } else setCartItems(await loadGuestCart(services.catalog));
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Uygulama yüklenemedi.'); }
     finally { setLoading(false); }
-  }, [environment.config.brandName, services]);
+  }, [environment.config.brandName, replaceRoute, services]);
 
   useEffect(() => { void retryBootstrap(); }, [retryBootstrap]);
   // Sepet hesapta durur; giriş yapılana kadar misafir sepeti gösterilir.
@@ -104,7 +137,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [services, user]);
   const dismissSessionExpired = useCallback(() => setSessionExpired(false), []);
   // Her adresin kaydırma konumu saklanır; tarayıcının geri/ileri düğmesiyle dönünce aynı yerden devam edilir.
-  const currentRoute = useRef(route);
   const scrollPositions = useRef(new Map<string, number>());
   const openRoute = useCallback((nextRoute: string, scroll: () => void, animate?: boolean) => {
     const previousRoute = currentRoute.current;
@@ -115,7 +147,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
   useEffect(() => {
     const handler = (event: PopStateEvent) => {
-      const nextRoute = getRouteFromHash();
+      // Açık sekmede adres çubuğuna yazılan eski adres, yeni açılmış gibi çözülür.
+      if (legacyRouteOf(window.location)) { window.location.reload(); return; }
+      const nextRoute = readRoute();
       if (nextRoute === currentRoute.current) return;
       const top = scrollPositions.current.get(nextRoute) ?? 0;
       // Kaydırarak geri dönmede geçişi tarayıcı kendisi çizer; ikinci kez oynatılmaz.
@@ -124,19 +158,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     window.addEventListener('popstate', handler);
     return () => window.removeEventListener('popstate', handler);
   }, [openRoute]);
-  // Ürün listesinde kategori yalnızca adresten okunur; adreste yoksa tüm ürünler gösterilir.
-  const [routePath, routeQuery] = route.split('?');
-  const selectedCategory: ProductCategory = (routePath === ROUTES.PRODUCTS && new URLSearchParams(routeQuery ?? '').get('category')) || 'all';
+  // `/#about` yeni sekmede açıldıysa bölüm, sayfa çizildikten sonra bulunur.
+  useEffect(() => { if (!loading) scrollToAnchor(currentRoute.current, 'auto'); }, [loading]);
+  const categorySlug = slugOf(route, CATEGORY_PREFIX);
+  const openCategory = categorySlug ? [...data?.categories ?? [], ...data?.subcategories ?? []].find(({ slug }) => slug === categorySlug) : undefined;
+  const selectedCategory = pathOf(route) === ROUTES.PRODUCTS ? ALL_PRODUCTS_ID : openCategory?.parentId ?? openCategory?.id;
   const navigate = useCallback((nextRoute: string) => {
-    const anchor = nextRoute.split('#')[1];
-    openRoute(nextRoute, () => { if (anchor) document.getElementById(anchor)?.scrollIntoView({ behavior: 'smooth' }); else scroller()?.scrollTo({ top: 0 }); });
-    window.location.hash = nextRoute;
+    // Açık sayfanın bağlantısı geçmişe ikinci kez eklenmez.
+    const opened = nextRoute === currentRoute.current;
+    openRoute(nextRoute, () => { if (!scrollToAnchor(nextRoute, scrollMotion())) scroller()?.scrollTo({ top: 0 }); });
+    if (!opened) window.history.pushState(null, '', nextRoute);
   }, [openRoute]);
-  const replaceRoute = useCallback((nextRoute: string) => {
-    window.history.replaceState(window.history.state, '', `#${nextRoute}`);
-    currentRoute.current = nextRoute;
-    setRoute(nextRoute);
-  }, []);
 
   const addToCart = useCallback(async (product: Product, size: ProductSize, quantity = 1) => {
     if (user) { const cart = await services.cart.add(product.id, size.sizeOptionId, quantity); setCartItems(cart.items); return; }
@@ -168,7 +200,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }));
   }, [cartItems, services]);
   const loginUser = useCallback(async (returnTo?: string) => {
-    const destination = returnTo ?? route;
+    const destination = returnTo ?? (AUTH_ROUTES.includes(pathOf(route)) ? ROUTES.PROFILE : route);
     await services.auth.beginLogin(destination);
   }, [route, services.auth]);
   const completeLogin = useCallback(async () => {
@@ -187,20 +219,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const requestReset = useCallback(async (email: string) => { await services.auth.forgotPassword(email); navigate(ROUTES.RESET_PASSWORD); }, [navigate, services.auth]);
   const submitReset = useCallback(async (password: string, token: string) => { await services.auth.resetPassword(token, password); navigate(ROUTES.RESET_SUCCESS); }, [navigate, services.auth]);
   const updateProfile = useCallback(async (payload: Pick<User, 'firstName' | 'lastName' | 'phone'>) => { setUser(await services.auth.updateProfile(payload)); }, [services.auth]);
-  const logout = useCallback(async () => { await services.auth.logout(); clearCheckoutDraft(); setUser(null); setCartItems([]); navigate(ROUTES.LOGIN); }, [navigate, services.auth]);
+  const endSession = useCallback(async () => { await services.auth.logout(); clearCheckoutDraft(); setUser(null); setCartItems([]); }, [services.auth]);
+  const logout = useCallback(async () => { await endSession(); navigate(ROUTES.HOME); }, [endSession, navigate]);
   const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {
     await services.auth.changePassword(currentPassword, newPassword);
     // Backend bu cihazdaki dahil bütün oturumları kapatır.
-    await logout();
-    navigate(PASSWORD_CHANGED_LOGIN);
-  }, [logout, navigate, services.auth]);
+    await endSession();
+    navigate(PASSWORD_CHANGED);
+  }, [endSession, navigate, services.auth]);
 
   const cartCount = useMemo(() => cartItems.reduce((sum, item) => sum + item.quantity, 0), [cartItems]);
   // Kuruşa yuvarlanır: 0.1 + 0.2 gibi toplamların fazla basamaklarını backend kabul etmez.
   const cartTotal = useMemo(() => Math.round(cartItems.reduce((sum, item) => sum + item.product.price * item.quantity, 0) * 100) / 100, [cartItems]);
-  const value = useMemo<AppContextValue>(() => ({ data, loading, error, route, drawerOpen, selectedCategory, cartItems, cartCount, cartTotal, user, sessionExpired, dismissSessionExpired, navigate, replaceRoute, setDrawerOpen, addToCart, updateCartQuantity, clearCart, refreshPrices, retryBootstrap, loginUser, completeLogin, registerUser, requestReset, submitReset, updateProfile, logout, changePassword }), [data, loading, error, route, drawerOpen, selectedCategory, cartItems, cartCount, cartTotal, user, sessionExpired, dismissSessionExpired, navigate, replaceRoute, addToCart, updateCartQuantity, clearCart, refreshPrices, retryBootstrap, loginUser, completeLogin, registerUser, requestReset, submitReset, updateProfile, logout, changePassword]);
+  const value = useMemo<AppContextValue>(() => ({ data, loading, error, route, drawerOpen, openCategory, selectedCategory, cartItems, cartCount, cartTotal, user, sessionExpired, dismissSessionExpired, navigate, replaceRoute, setDrawerOpen, addToCart, updateCartQuantity, clearCart, refreshPrices, retryBootstrap, loginUser, completeLogin, registerUser, requestReset, submitReset, updateProfile, logout, changePassword }), [data, loading, error, route, drawerOpen, openCategory, selectedCategory, cartItems, cartCount, cartTotal, user, sessionExpired, dismissSessionExpired, navigate, replaceRoute, addToCart, updateCartQuantity, clearCart, refreshPrices, retryBootstrap, loginUser, completeLogin, registerUser, requestReset, submitReset, updateProfile, logout, changePassword]);
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
 
-export function getLegalSlugFromRoute(route: string): string | null { return route.startsWith(LEGAL_PREFIX) ? route.slice(LEGAL_PREFIX.length).split('?')[0] : null; }
-export function getProductIdFromRoute(route: string): string | null { return route.startsWith(PRODUCT_DETAIL_PREFIX) ? route.slice(PRODUCT_DETAIL_PREFIX.length).split('?')[0] : null; }

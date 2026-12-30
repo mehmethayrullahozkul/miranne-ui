@@ -6,8 +6,8 @@ interface CityDistrictFieldsProps { idPrefix: string; city: string; district: st
 /** İl değişince ilçe yeniden seçilir. */
 export function CityDistrictFields({ idPrefix, city, district, cityError, districtError, onChange }: CityDistrictFieldsProps) {
   const { districts, failed } = useDistricts();
-  const cityField = { id: `${idPrefix}-city`, label: 'İl', autoComplete: 'address-level1', value: city, error: cityError };
-  const districtField = { id: `${idPrefix}-district`, label: 'İlçe', autoComplete: 'address-level2', value: district, error: districtError };
+  const cityField = { id: `${idPrefix}-city`, label: 'İl', required: true, autoComplete: 'address-level1', value: city, error: cityError };
+  const districtField = { id: `${idPrefix}-district`, label: 'İlçe', required: true, autoComplete: 'address-level2', value: district, error: districtError };
   if (failed) {
     return (
       <>

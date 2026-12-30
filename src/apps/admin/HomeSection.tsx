@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { CheckboxField } from '../../components/FormField';
+import { Photo } from '../../components/Photo';
 import { FEATURED_LIMIT } from '../../constants/app';
 import { useRuntime } from '../../context/RuntimeContext';
 import { useToast } from '../../context/ToastContext';
 import { useDebounced } from '../../hooks/useDebounced';
 import type { Category, Product } from '../../models';
 import { isSellable, STOCK_STATUS_LABELS } from '../../utils/stock';
+import { PHOTO_FRAMES } from '../../utils/photoFrames';
 import { errorText, useLoad } from './adminHooks';
 import { adminHref } from './adminRoute';
 import { categoryPath } from './adminRules';
@@ -87,7 +89,7 @@ function FeaturedProducts() {
     await featured.reload();
   }, value ? 'Ürün öne çıkarıldı' : 'Ürün öne çıkanlardan kaldırıldı');
   const cell = (product: Product, detail: string) => (
-    <div className="product-cell"><img src={product.imageUrl} alt="" loading="lazy" /><span><a className="row-link" href={adminHref('products', product.id)}>{product.name}</a><small>{detail}</small></span></div>
+    <div className="product-cell"><Photo image={product.image} frame={PHOTO_FRAMES.adminCell} alt="" loading="lazy" /><span><a className="row-link" href={adminHref('products', product.id)}>{product.name}</a><small>{detail}</small></span></div>
   );
   return (
     <Loaded {...featured}>

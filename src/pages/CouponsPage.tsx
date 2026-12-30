@@ -5,13 +5,15 @@ import { ListSkeleton } from '../components/Skeleton';
 import { ROUTES } from '../constants/app';
 import { useApp } from '../hooks/useApp';
 import { useCustomerCoupons } from '../hooks/useCustomerCoupons';
+import { useLogin } from '../hooks/useLogin';
 import type { Category, CustomerCoupon } from '../models';
 import { couponDiscount, couponTexts } from '../utils/coupons';
 import { formatCurrency, formatLongDate } from '../utils/formatters';
 
 export function CouponsPage() {
-  const { data, user, navigate } = useApp();
+  const { data, user } = useApp();
   const { coupons, error } = useCustomerCoupons();
+  const login = useLogin();
   if (!data) return null;
   const title = data.content.profile.coupons;
   const copy = data.content.coupon;
@@ -19,11 +21,11 @@ export function CouponsPage() {
   return (
     <main className="account-page">
       <PageTitle title={title} subtitle={coupons?.length ? copy.pageHint : undefined} />
-      {!user && <p>{copy.guestText} <button className="text-link" onClick={() => navigate(ROUTES.LOGIN)}>{data.content.auth.loginAction}</button></p>}
+      {!user && <p>{copy.guestText} <button type="button" className="text-link" onClick={login}>{data.content.auth.loginAction}</button></p>}
       {error ? <p className="page-error" role="alert">{error}</p>
         : !coupons ? <ListSkeleton label="Kuponlar yükleniyor" />
         : coupons.length ? <section className="coupon-list">{coupons.map((coupon) => <CouponCard key={coupon.code} coupon={coupon} categories={categories} />)}</section>
-        : <EmptyState title={copy.empty} text={copy.emptyHint} actionLabel={data.content.cart.startShopping} onAction={() => navigate(ROUTES.PRODUCTS)} />}
+        : <EmptyState title={copy.empty} text={copy.emptyHint} actionLabel={data.content.cart.startShopping} actionRoute={ROUTES.PRODUCTS} />}
     </main>
   );
 }

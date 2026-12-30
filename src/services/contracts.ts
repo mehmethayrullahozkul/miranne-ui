@@ -21,13 +21,14 @@ export interface OrderInput extends OrderConfirmation { shippingAddressId: strin
 export interface GuestOrderInput extends OrderConfirmation { firstName: string; lastName: string; email: string; emailVerificationCode: string; phone: string; shippingAddress: Omit<AddressInput, 'isDefault'>; billingAddress: { type: 'SAME_AS_SHIPPING' } | { type: 'CUSTOM'; address: Omit<AddressInput, 'isDefault'> }; items: Array<{ productId: string; sizeOptionId: string; quantity: number }>; couponCode?: string; giftWrapping?: boolean; giftNote?: string; notes?: string }
 export interface GuestOrderResult { order: Order; checkoutToken: string; checkoutTokenExpiresAt: string }
 export interface GuestOrderProof { checkoutToken?: string; email?: string }
-export interface ProductInput { name: string; description?: string; sku: string; price: number; discountPercentage?: number; categoryId: string; active?: boolean; featured?: boolean; image?: File }
+/** `material`, `careInstructions` ve `preparationDays` her zaman gönderilir; backend eksik gelen bilgiyi siler. */
+export interface ProductInput { name: string; slug: string; description?: string; material: string; careInstructions: string; preparationDays: number; sku: string; price: number; discountPercentage?: number; categoryId: string; active?: boolean; featured?: boolean; image?: File }
 /** Ürünün ölçü grubu ve satıldığı ölçülerin stoğu (ölçü ID'sine göre). */
 export interface ProductSizesInput { sizeGroupId: string; stockBySize: Record<string, number> }
 /** `etbisQrCode` verilmezse mevcut görsel kalır. */
 export interface StoreInfoInput extends Omit<AdminStoreInfo, 'etbisQrCodeUrl'> { etbisQrCode?: File }
 export interface SizeGroupInput { name: string; options: Array<{ id?: string; name: string; description: string }> }
-export interface CategoryInput { name: string; parentId?: string; image?: File; displayOrder?: number; active?: boolean }
+export interface CategoryInput { name: string; slug: string; description: string; parentId?: string; image?: File; displayOrder?: number; active?: boolean }
 export interface CouponInput { code: string; description?: string; discountType: 'PERCENTAGE' | 'FIXED_AMOUNT'; discountValue: number; maxDiscountAmount?: number; validFrom?: string; validUntil?: string; maxUsage?: number; maxUsagePerUser?: number; conditions?: CouponCondition[]; assignmentType: 'ALL_USERS' | 'SPECIFIC_USERS'; visibleToCustomers: boolean; active?: boolean }
 
 export interface MiranneServices {
@@ -52,14 +53,14 @@ export interface MiranneServices {
   };
   readonly catalog: {
     /** Açılışta kategorileri, kargo ücretini ve açılan ürünün verisini sayfa çizilmeden ister; ilk okumalar bu yanıtları kullanır. */
-    startLoading(productId: string | null): void;
+    startLoading(productSlug: string | null): void;
     getProducts(query?: ProductQuery): Promise<PageResult<Product>>;
     getProduct(slug: string): Promise<Product>;
     /** Daha önce yüklenmiş ürün; fiyatı ve stoğu eskimiş olabilir. */
     getLoadedProduct(slug: string): Product | undefined;
     /** Satışta olmayan ürünler dönmez. */
     getProductsByIds(ids: string[]): Promise<Product[]>;
-    getSimilarProducts(id: string): Promise<Product[]>;
+    getSimilarProducts(slug: string): Promise<Product[]>;
     /** Ana kategoriler ve satışta ürünü olan alt kategoriler. */
     getCategories(): Promise<Category[]>;
   };

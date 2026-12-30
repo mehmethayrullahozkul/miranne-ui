@@ -3,9 +3,11 @@ import { Badge } from '../../components/Badge';
 import { TextAreaField } from '../../components/FormField';
 import { Icon } from '../../components/Icon';
 import { PrimaryButton } from '../../components/PrimaryButton';
+import { Photo } from '../../components/Photo';
 import { useRuntime } from '../../context/RuntimeContext';
 import { useToast } from '../../context/ToastContext';
 import type { Product, ProductImage } from '../../models';
+import { PHOTO_FRAMES } from '../../utils/photoFrames';
 import { errorText, useForm } from './adminHooks';
 import { altTextRules } from './adminRules';
 import { ConfirmDialog } from './adminUi';
@@ -55,7 +57,7 @@ export function ProductImages({ product, onChanged }: { product: Product; onChan
       <ul className="admin-images">
         {images.map((image, index) => (
           <li key={image.id}>
-            <img src={image.url} alt={image.altText} />
+            <Photo image={image} frame={PHOTO_FRAMES.adminImage} alt={image.altText} />
             <div>
               {image.isPrimary ? <Badge tone="primary">Ana görsel</Badge> : <button type="button" className="text-link" disabled={busy} onClick={() => void run(() => admin.setPrimaryImage(product.id, image.id), 'Ana görsel değişti')}>Ana görsel yap</button>}
               {!image.isPrimary && <button type="button" className="text-link danger" disabled={busy} onClick={() => setRemoving(image)}>Sil</button>}

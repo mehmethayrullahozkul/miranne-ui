@@ -2,13 +2,14 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { DocumentTitle } from '../components/DocumentTitle';
 import { EmailCodeDialog } from '../components/EmailCodeDialog';
 import { isCompleteCode } from '../components/EmailCodeField';
-import { FormField, PhoneField } from '../components/FormField';
+import { FormField, PasswordField, PhoneField } from '../components/FormField';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { PrivacyNote } from '../components/PrivacyNote';
-import { ROUTES } from '../constants/app';
+import { EMAIL_VERIFIED } from '../constants/app';
 import { useRuntime } from '../context/RuntimeContext';
 import { useToast } from '../context/ToastContext';
 import { useApp } from '../hooks/useApp';
+import { focusFirstInvalid } from '../utils/pageFocus';
 import { hasErrors, registerRules, validate, type FieldErrors } from '../utils/validation';
 
 export function RegisterPage() {
@@ -39,7 +40,7 @@ export function RegisterPage() {
     const nextErrors: FieldErrors = validate(values, registerRules);
     if (values.password !== values.passwordConfirmation) nextErrors.passwordConfirmation = copy.passwordMismatch;
     setErrors(nextErrors); setSubmitError('');
-    if (hasErrors(nextErrors)) return;
+    if (hasErrors(nextErrors)) { focusFirstInvalid(event.currentTarget); return; }
     setSubmitting(true);
     try {
       await registerUser({ ...values, privacyVersion: privacyVersion ?? (await services.store.getLegalText('PRIVACY')).version });
@@ -52,7 +53,7 @@ export function RegisterPage() {
   const verify = async (email: string) => {
     if (!isCompleteCode(code)) { setCodeError(copy.invalidCode); return; }
     setSubmitting(true); setCodeError('');
-    try { await services.auth.verifyEmail(email, code); showToast(copy.verified); navigate(ROUTES.LOGIN); }
+    try { await services.auth.verifyEmail(email, code); navigate(EMAIL_VERIFIED); }
     catch (caught) { setCodeError(caught instanceof Error ? caught.message : 'E-posta doğrulanamadı.'); }
     finally { setSubmitting(false); }
   };
@@ -74,12 +75,12 @@ export function RegisterPage() {
 
   return (
     <main className="auth-page"><section className="auth-card"><h1>{copy.createAccount}</h1><DocumentTitle title={copy.createAccount} /><p>{copy.registerSubtitle}</p>{submitError && <p className="page-error" role="alert">{submitError}</p>}<form onSubmit={submit} noValidate>
-      <FormField id="first-name" autoComplete="given-name" label={copy.firstName} value={values.firstName} error={errors.firstName} onChange={(e) => update('firstName', e.target.value)} />
-      <FormField id="last-name" autoComplete="family-name" label={copy.lastName} value={values.lastName} error={errors.lastName} onChange={(e) => update('lastName', e.target.value)} />
-      <FormField id="register-email" type="email" autoComplete="email" label={copy.email} value={values.email} error={errors.email} onChange={(e) => update('email', e.target.value)} />
-      <PhoneField id="register-phone" label={copy.phone} value={values.phone} error={errors.phone} onValueChange={(value) => update('phone', value)} />
-      <FormField id="register-password" type="password" autoComplete="new-password" label={copy.password} value={values.password} error={errors.password} onChange={(e) => update('password', e.target.value)} />
-      <FormField id="register-password-confirmation" type="password" autoComplete="new-password" label={copy.passwordConfirmation} value={values.passwordConfirmation} error={errors.passwordConfirmation} onChange={(e) => update('passwordConfirmation', e.target.value)} />
+      <FormField required id="first-name" autoComplete="given-name" label={copy.firstName} value={values.firstName} error={errors.firstName} onChange={(e) => update('firstName', e.target.value)} />
+      <FormField required id="last-name" autoComplete="family-name" label={copy.lastName} value={values.lastName} error={errors.lastName} onChange={(e) => update('lastName', e.target.value)} />
+      <FormField required id="register-email" type="email" autoComplete="email" label={copy.email} value={values.email} error={errors.email} onChange={(e) => update('email', e.target.value)} />
+      <PhoneField required id="register-phone" label={copy.phone} value={values.phone} error={errors.phone} onValueChange={(value) => update('phone', value)} />
+      <PasswordField required id="register-password" hint={copy.passwordRule} autoComplete="new-password" label={copy.password} value={values.password} error={errors.password} onChange={(e) => update('password', e.target.value)} />
+      <PasswordField required id="register-password-confirmation" autoComplete="new-password" label={copy.passwordConfirmation} value={values.passwordConfirmation} error={errors.passwordConfirmation} onChange={(e) => update('passwordConfirmation', e.target.value)} />
       <PrivacyNote />
       <PrimaryButton disabled={submitting}>{copy.createAccount}</PrimaryButton>
     </form></section></main>

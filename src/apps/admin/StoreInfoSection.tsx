@@ -5,6 +5,7 @@ import { useRuntime } from '../../context/RuntimeContext';
 import { useToast } from '../../context/ToastContext';
 import type { AdminStoreInfo } from '../../models';
 import { useForm, useLoad } from './adminHooks';
+import { listHref } from './adminRoute';
 import { storeInfoRules } from './adminRules';
 import { AdminHeader, Loaded, Panel } from './adminUi';
 import { IMAGE_TYPES, imageError } from './ProductImages';
@@ -29,7 +30,7 @@ function StoreInfoForm({ info, onSaved }: { info: AdminStoreInfo; onSaved: (info
   const { etbisQrCodeUrl, ...details } = info;
   const [qrCode, setQrCode] = useState<File | null>(null);
   const { form, values, errors, set, field, saving, submit } = useForm({
-    initial: { ...details, qrCode: '' },
+    initial: { ...details, preparationDays: String(info.preparationDays || ''), qrCode: '' },
     rules: storeInfoRules,
     extra: qrCode?.name,
     check: ({ etbisUrl }) => {
@@ -38,7 +39,7 @@ function StoreInfoForm({ info, onSaved }: { info: AdminStoreInfo; onSaved: (info
     },
   });
   const save = submit(async ({ qrCode: _fileField, ...changed }) => {
-    onSaved(await admin.updateStoreInfo({ ...changed, etbisQrCode: qrCode ?? undefined }));
+    onSaved(await admin.updateStoreInfo({ ...changed, preparationDays: Number(changed.preparationDays), etbisQrCode: qrCode ?? undefined }));
     showToast('Mağaza bilgileri kaydedildi');
   });
 
@@ -64,6 +65,12 @@ function StoreInfoForm({ info, onSaved }: { info: AdminStoreInfo; onSaved: (info
           <FormField id="store-etbis" className="wide" label="ETBİS bağlantısı" type="url" placeholder="https://" hint="Boş bırakıp kaydederseniz bağlantı ve QR kodu sayfa altından kalkar" {...field('etbisUrl')} />
           <FormField id="store-etbis-qr" className="wide" label={etbisQrCodeUrl ? 'Yeni QR kodu (isteğe bağlı)' : 'QR kodu'} type="file" accept={IMAGE_TYPES.join(',')} error={errors.qrCode} hint="JPEG, PNG veya WebP, en fazla 10 MB" onChange={(event) => { setQrCode(event.target.files?.[0] ?? null); set('qrCode', ''); }} />
           {etbisQrCodeUrl && values.etbisUrl.trim() && <img className="store-qr" src={etbisQrCodeUrl} alt="Mağazada görünen ETBİS QR kodu" width={120} height={120} />}
+        </div>
+      </Panel>
+      <Panel title="Hazırlık süresi">
+        <div className="admin-form">
+          <FormField id="store-preparation" className="wide" label="Hazırlık süresi (iş günü)" type="number" inputMode="numeric" min="1" max="20" step="1" hint="Ödeme onayından kargoya verilişe kadar geçen süre. Kendi süresi olmayan ürünlerde görünür, boşsa gösterilmez" {...field('preparationDays')} />
+          <p className="admin-note wide">Ön bilgilendirme formu, Mesafeli satış sözleşmesi ile Teslimat ve iade metinlerinde aynı süre yazmalıdır. Metinler kendiliğinden değişmez; süreyi <a href={listHref('texts')}>Yasal metinler</a> bölümünde siz güncelleyin.</p>
         </div>
       </Panel>
       <Panel title="Sipariş bildirimi">

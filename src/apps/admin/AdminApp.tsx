@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { BeadString } from '../../components/BeadString';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { useRuntime } from '../../context/RuntimeContext';
-import { ToastProvider } from '../../context/ToastContext';
+import { ToastProvider, ToastRegion } from '../../context/ToastContext';
 import type { User } from '../../models';
 import { isOAuthCallback } from '../../services/authSession';
 import { errorText } from './adminHooks';
@@ -85,7 +85,7 @@ export default function AdminApp() {
       </main>
     );
   }
-  return <ToastProvider><AdminShell user={user} onLogout={() => void logout()} /></ToastProvider>;
+  return <ToastProvider><AdminShell user={user} onLogout={() => void logout()} /><ToastRegion /></ToastProvider>;
 }
 
 function AdminShell({ user, onLogout }: { user: User; onLogout: () => void }) {

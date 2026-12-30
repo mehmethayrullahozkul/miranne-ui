@@ -1,10 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { ROUTES } from '../constants/app';
 import { useApp } from '../hooks/useApp';
+import { useLogin } from '../hooks/useLogin';
 import { Icon } from './Icon';
+import { Link } from './Link';
 
 export function SideMenu() {
-  const { data, drawerOpen, setDrawerOpen, navigate, route, user } = useApp();
+  const { data, drawerOpen, setDrawerOpen, route, user } = useApp();
+  const login = useLogin();
   const closeButton = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   // Açılınca odak menüye geçer, kapanınca menüyü açan düğmeye döner. Bağlantı seçildiyse odağı yeni sayfa alır.
@@ -24,8 +27,9 @@ export function SideMenu() {
           <button ref={closeButton} className="icon-button" aria-label={data.content.common.close} onClick={() => setDrawerOpen(false)}><Icon name="close" /></button>
         </div>
         <nav className="drawer-nav">
-          {data.menuItems.filter((item) => !user || item.route !== ROUTES.LOGIN).map((item) => (
-            <button className="drawer-link" key={item.id} aria-current={item.route === route ? 'page' : undefined} onClick={() => navigate(item.route)}>{item.label}</button>
+          {data.menuItems.filter((item) => !user || item.route !== ROUTES.LOGIN).map((item) => (item.route === ROUTES.LOGIN
+            ? <button type="button" className="drawer-link" key={item.id} onClick={() => { setDrawerOpen(false); login(); }}>{item.label}</button>
+            : <Link className="drawer-link" key={item.id} aria-current={item.route === route ? 'page' : undefined} to={item.route}>{item.label}</Link>
           ))}
         </nav>
       </aside>

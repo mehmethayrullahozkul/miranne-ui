@@ -1,10 +1,10 @@
 import { ROUTES } from '../constants/app';
 import { useApp } from '../hooks/useApp';
 import { BeadString } from './BeadString';
-import { PrimaryButton } from './PrimaryButton';
+import { PrimaryLink } from './PrimaryButton';
 
 export function Hero() {
-  const { data, navigate } = useApp();
+  const { data } = useApp();
   if (!data) return null;
   const { home } = data.content;
   return (
@@ -15,7 +15,7 @@ export function Hero() {
       </h1>
       <div className="hero-copy">
         <p>{home.heroText}</p>
-        <PrimaryButton fullWidth={false} onClick={() => navigate(ROUTES.PRODUCTS)}>{home.heroAction}</PrimaryButton>
+        <PrimaryLink fullWidth={false} to={ROUTES.PRODUCTS}>{home.heroAction}</PrimaryLink>
       </div>
     </section>
   );

@@ -11,9 +11,9 @@ import { CheckboxField, FormField, PhoneField } from '../components/FormField';
 import { Icon } from '../components/Icon';
 import { LEGAL_CONSENT_ID, LegalConsent } from '../components/LegalConsent';
 import { PageTitle } from '../components/PageTitle';
-import { PrimaryButton } from '../components/PrimaryButton';
+import { PrimaryButton, PrimaryLink } from '../components/PrimaryButton';
 import { GUEST_EMAIL_HAS_ACCOUNT, INVALID_VERIFICATION_CODE, LEGAL_TEXTS_CHANGED, ORDER_TOTAL_CHANGED, ROUTES, SHIPPING_COST_CHANGED, VERIFICATION_CODE_RESEND_TOO_SOON } from '../constants/app';
-import { EMPTY_CHECKOUT_PREFERENCES, EMPTY_GUEST_CHECKOUT } from '../constants/checkout';
+import { EMPTY_CHECKOUT_PREFERENCES, EMPTY_GUEST_CHECKOUT, GUEST_ADDRESS_TITLE } from '../constants/checkout';
 import { useRuntime } from '../context/RuntimeContext';
 import { useApp } from '../hooks/useApp';
 import { useCoupon } from '../hooks/useCoupon';
@@ -23,6 +23,7 @@ import { ApiError } from '../services/httpClient';
 import { payableTotal } from '../utils/cart';
 import { checkoutKeyFor, clearCheckoutDraft, readCheckoutDraft, saveCheckoutDraft } from '../utils/checkoutDraft';
 import { formatCurrency } from '../utils/formatters';
+import { focusFirstInvalid } from '../utils/pageFocus';
 import { shippingCost } from '../utils/shipping';
 import { guestCheckoutRules, hasErrors, validate, type FieldErrors } from '../utils/validation';
 
@@ -32,14 +33,14 @@ type OrderMode = 'member' | 'guest';
 const guestFields: Array<{ key: keyof GuestCheckoutDetails; label: string; type?: string }> = [
   { key: 'firstName', label: 'firstName' }, { key: 'lastName', label: 'lastName' },
   { key: 'email', label: 'email', type: 'email' }, { key: 'phone', label: 'phone' },
-  { key: 'title', label: 'addressTitle' }, { key: 'city', label: 'city' },
+  { key: 'city', label: 'city' },
   { key: 'neighborhood', label: 'neighborhood' },
   { key: 'addressLine', label: 'addressLine' }, { key: 'postalCode', label: 'postalCode' },
 ];
 
 export function CheckoutPage() {
   const { services } = useRuntime();
-  const { data, user, cartItems, cartTotal, clearCart, refreshPrices, loginUser, navigate } = useApp();
+  const { data, user, cartItems, cartTotal, clearCart, refreshPrices, loginUser } = useApp();
   const coupon = useCoupon();
   const { texts, failed: textsFailed, reload: reloadTexts } = useOrderTexts();
   const [accepted, setAccepted] = useState(false);
@@ -115,7 +116,7 @@ export function CheckoutPage() {
       setGuestErrors(nextErrors);
       if (hasErrors(nextErrors)) {
         setError('Lütfen işaretli alanları düzeltin.');
-        window.requestAnimationFrame(() => document.querySelector<HTMLElement>('.checkout-main-column [aria-invalid="true"]')?.focus());
+        focusFirstInvalid(event.currentTarget);
         return;
       }
     }
@@ -149,7 +150,7 @@ export function CheckoutPage() {
       const memberOrder = { shippingAddressId: addressId, billingAddressId: addressId, ...contents };
       const guestOrder = {
           firstName: guest.firstName, lastName: guest.lastName, email: guestEmail, phone: guest.phone,
-          shippingAddress: { title: guest.title, fullName: `${guest.firstName} ${guest.lastName}`.trim(), phone: guest.phone, city: guest.city, district: guest.district, neighborhood: guest.neighborhood, addressLine: guest.addressLine, postalCode: guest.postalCode },
+          shippingAddress: { title: GUEST_ADDRESS_TITLE, fullName: `${guest.firstName} ${guest.lastName}`.trim(), phone: guest.phone, city: guest.city, district: guest.district, neighborhood: guest.neighborhood, addressLine: guest.addressLine, postalCode: guest.postalCode },
           billingAddress: { type: 'SAME_AS_SHIPPING' as const },
           items: cartItems.map((item) => ({ productId: item.product.id, sizeOptionId: item.size.sizeOptionId, quantity: item.quantity })),
           ...contents,
@@ -178,8 +179,8 @@ export function CheckoutPage() {
     } finally { setSubmitting(false); }
   };
 
-  if (order && orderMode) return <OrderSuccess order={order} mode={orderMode} copy={copy} onNavigate={navigate} />;
-  if (!cartItems.length) return <main className="account-page"><PageTitle title={copy.emptyTitle} /><EmptyState title={copy.empty} text={copy.emptyHint} actionLabel={copy.continueShopping} onAction={() => navigate(ROUTES.PRODUCTS)} /></main>;
+  if (order && orderMode) return <OrderSuccess order={order} mode={orderMode} copy={copy} />;
+  if (!cartItems.length) return <main className="account-page"><PageTitle title={copy.emptyTitle} /><EmptyState title={copy.empty} text={copy.emptyHint} actionLabel={copy.continueShopping} actionRoute={ROUTES.PRODUCTS} /></main>;
 
   return (
     <main className="account-page checkout-page">
@@ -225,9 +226,9 @@ function GuestFields({ copy, guest, errors, onChange }: { copy: Copy; guest: Gue
   return (
     <div className="account-form">
       {guestFields.map(({ key, label, type = 'text' }) => {
-        if (key === 'phone') return <PhoneField key={key} id="guest-phone" label={copy[label]} value={guest.phone} error={errors.phone} onValueChange={(phone) => onChange({ phone })} />;
+        if (key === 'phone') return <PhoneField required key={key} id="guest-phone" label={copy[label]} value={guest.phone} error={errors.phone} onValueChange={(phone) => onChange({ phone })} />;
         if (key === 'city') return <CityDistrictFields key={key} idPrefix="guest" city={guest.city} district={guest.district} cityError={errors.city} districtError={errors.district} onChange={onChange} />;
-        return <FormField key={key} id={`guest-${key}`} label={copy[label]} type={type} autoComplete={autoCompleteFor(key)} value={guest[key]} error={errors[key]} onChange={(event) => onChange({ [key]: event.target.value })} />;
+        return <FormField required={key !== 'neighborhood' && key !== 'postalCode'} key={key} id={`guest-${key}`} label={copy[label]} type={type} autoComplete={autoCompleteFor(key)} value={guest[key]} error={errors[key]} onChange={(event) => onChange({ [key]: event.target.value })} />;
       })}
     </div>
   );
@@ -237,7 +238,7 @@ function PreferencesSection({ copy, preferences, onChange }: { copy: Copy; prefe
   return <section className="account-form-card checkout-preferences"><h2>{copy.preferencesTitle}</h2><div className="account-form"><CheckboxField label={copy.giftWrapping} checked={preferences.giftWrapping} onChange={(giftWrapping) => onChange({ ...preferences, giftWrapping })} />{preferences.giftWrapping && <FormField id="gift-note" label={copy.giftNote} value={preferences.giftNote} onChange={(event) => onChange({ ...preferences, giftNote: event.target.value })} />}<FormField id="order-notes" label={copy.notes} value={preferences.notes} onChange={(event) => onChange({ ...preferences, notes: event.target.value })} /></div></section>;
 }
 
-function OrderSuccess({ order, mode, copy, onNavigate }: { order: Order; mode: OrderMode; copy: Copy; onNavigate: (route: string) => void }) {
+function OrderSuccess({ order, mode, copy }: { order: Order; mode: OrderMode; copy: Copy }) {
   const title = useRef<HTMLHeadingElement>(null);
   // Sipariş düğmesi sayfanın altındadır; onay ve IBAN görünsün, ekran okuyucu da onayı okusun.
   useEffect(() => {
@@ -245,7 +246,7 @@ function OrderSuccess({ order, mode, copy, onNavigate }: { order: Order; mode: O
     title.current?.focus({ preventScroll: true });
   }, []);
   const target = mode === 'member' ? ROUTES.ORDERS : `${ROUTES.TRACK_ORDER}?order=${encodeURIComponent(order.orderNumber)}`;
-  return <main className="account-page"><DocumentTitle title={copy.successTitle} /><section className="checkout-success-card"><span className="success-check"><Icon name="check" size={32} /></span><h1 ref={title} tabIndex={-1}>{copy.successTitle}</h1><p>{copy.successHint}</p><dl><div><dt>{copy.orderNumber}</dt><dd>{order.orderNumber}</dd></div><div><dt>{copy.total}</dt><dd>{formatCurrency(order.totalAmount.amount)}</dd></div></dl><BankTransferCard orderNumber={order.orderNumber} amount={order.totalAmount.amount} dueDate={order.paymentDueDate} /><p>{mode === 'member' ? copy.successMember : copy.successGuest}</p><div className="checkout-success-actions"><PrimaryButton onClick={() => onNavigate(target)}>{mode === 'member' ? copy.viewOrders : copy.trackOrder}</PrimaryButton><PrimaryButton variant="secondary" onClick={() => onNavigate(ROUTES.HOME)}>{copy.continueShopping}</PrimaryButton></div></section></main>;
+  return <main className="account-page"><DocumentTitle title={copy.successTitle} /><section className="checkout-success-card"><span className="success-check"><Icon name="check" size={32} /></span><h1 ref={title} tabIndex={-1}>{copy.successTitle}</h1><p>{copy.successHint}</p><dl><div><dt>{copy.orderNumber}</dt><dd>{order.orderNumber}</dd></div><div><dt>{copy.total}</dt><dd>{formatCurrency(order.totalAmount.amount)}</dd></div></dl><BankTransferCard orderNumber={order.orderNumber} amount={order.totalAmount.amount} dueDate={order.paymentDueDate} /><p>{mode === 'member' ? copy.successMember : copy.successGuest}</p><div className="checkout-success-actions"><PrimaryLink to={target}>{mode === 'member' ? copy.viewOrders : copy.trackOrder}</PrimaryLink><PrimaryLink variant="secondary" to={ROUTES.HOME}>{copy.continueShopping}</PrimaryLink></div></section></main>;
 }
 
 function autoCompleteFor(key: keyof GuestCheckoutDetails): string {

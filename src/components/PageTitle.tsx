@@ -1,3 +1,4 @@
+import { useLogin } from '../hooks/useLogin';
 import { DocumentTitle } from './DocumentTitle';
 import { EmptyState } from './EmptyState';
 
@@ -6,6 +7,7 @@ export function PageTitle({ title, subtitle }: { title: string; subtitle?: strin
 }
 
 /** Üyelik isteyen sayfaların giriş yapılmamış hâli. */
-export function AccountGate({ title, text, onLogin }: { title: string; text: string; onLogin: () => void }) {
-  return <main className="account-page"><PageTitle title={title} /><EmptyState title="Önce giriş yapın" text={text} actionLabel="Giriş yap" onAction={onLogin} /></main>;
+export function AccountGate({ title, text }: { title: string; text: string }) {
+  const login = useLogin();
+  return <main className="account-page"><PageTitle title={title} /><EmptyState title="Önce giriş yapın" text={text} actionLabel="Giriş yap" onAction={login} /></main>;
 }

@@ -9,3 +9,13 @@ export function focusPage(): void {
   target.tabIndex = -1;
   target.focus({ preventScroll: true });
 }
+
+/** Hatalı gönderilen formda ilk hatalı alana gider; ekran okuyucu alanı hata metniyle birlikte okur. */
+export function focusFirstInvalid(form: Element | null): void {
+  window.requestAnimationFrame(() => form?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+}
+
+/** Hareketi azaltmak isteyen ziyaretçide kaydırma animasyonsuz yapılır. */
+export function scrollMotion(): ScrollBehavior {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+}

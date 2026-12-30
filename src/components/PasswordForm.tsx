@@ -3,8 +3,9 @@ import { API_ERROR } from '../constants/app';
 import { useToast } from '../context/ToastContext';
 import { useApp } from '../hooks/useApp';
 import { ApiError } from '../services/httpClient';
+import { focusFirstInvalid } from '../utils/pageFocus';
 import { changePasswordRules, hasErrors, validate, type FieldErrors } from '../utils/validation';
-import { FormField } from './FormField';
+import { PasswordField } from './FormField';
 import { PrimaryButton } from './PrimaryButton';
 
 const EMPTY = { current: '', password: '', confirmation: '' };
@@ -24,13 +25,14 @@ export function PasswordForm({ email }: { email: string }) {
     const nextErrors: FieldErrors = validate({ current: form.current, password: form.password }, changePasswordRules);
     if (form.password !== form.confirmation) nextErrors.confirmation = auth.passwordMismatch;
     setErrors(nextErrors);
-    if (hasErrors(nextErrors)) return;
+    if (hasErrors(nextErrors)) { focusFirstInvalid(event.currentTarget); return; }
+    const formElement = event.currentTarget;
     setSaving(true);
     try {
       await changePassword(form.current, form.password);
     } catch (caught) {
       setSaving(false);
-      if (caught instanceof ApiError && caught.code === API_ERROR.INVALID_CURRENT_PASSWORD) setErrors({ current: caught.message });
+      if (caught instanceof ApiError && caught.code === API_ERROR.INVALID_CURRENT_PASSWORD) { setErrors({ current: caught.message }); focusFirstInvalid(formElement); }
       else showToast(caught instanceof Error ? caught.message : profile.passwordError, { tone: 'error' });
     }
   };
@@ -42,9 +44,9 @@ export function PasswordForm({ email }: { email: string }) {
       <form className="account-form password-form" noValidate onSubmit={(event) => void submit(event)}>
         {/* Şifre yöneticisinin yeni şifreyi doğru hesaba kaydetmesi için. */}
         <input type="text" name="username" autoComplete="username" value={email} readOnly hidden />
-        <FormField id="current-password" type="password" label={profile.currentPassword} autoComplete="current-password" value={form.current} error={errors.current} onChange={(event) => update('current', event.target.value)} />
-        <FormField id="new-password" type="password" label={auth.newPassword} autoComplete="new-password" value={form.password} error={errors.password} onChange={(event) => update('password', event.target.value)} />
-        <FormField id="new-password-confirmation" type="password" label={profile.newPasswordConfirmation} autoComplete="new-password" value={form.confirmation} error={errors.confirmation} onChange={(event) => update('confirmation', event.target.value)} />
+        <PasswordField required id="current-password" label={profile.currentPassword} autoComplete="current-password" value={form.current} error={errors.current} onChange={(event) => update('current', event.target.value)} />
+        <PasswordField required id="new-password" hint={auth.passwordRule} label={auth.newPassword} autoComplete="new-password" value={form.password} error={errors.password} onChange={(event) => update('password', event.target.value)} />
+        <PasswordField required id="new-password-confirmation" label={profile.newPasswordConfirmation} autoComplete="new-password" value={form.confirmation} error={errors.confirmation} onChange={(event) => update('confirmation', event.target.value)} />
         <PrimaryButton fullWidth={false} disabled={saving}>{profile.changePassword}</PrimaryButton>
       </form>
     </section>

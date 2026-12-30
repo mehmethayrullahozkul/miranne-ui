@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { CatalogToolbar } from '../components/CatalogToolbar';
 import { CategoryTabs } from '../components/CategoryTabs';
 import { EmptyState } from '../components/EmptyState';
+import { Link } from '../components/Link';
 import { PageTitle } from '../components/PageTitle';
 import { Pagination } from '../components/Pagination';
 import { ProductGrid } from '../components/ProductGrid';
@@ -10,59 +11,61 @@ import { ROUTES } from '../constants/app';
 import { useApp } from '../hooks/useApp';
 import { useDebounced } from '../hooks/useDebounced';
 import { useProducts } from '../hooks/useProducts';
+import type { Category } from '../models';
 import { activeFilterCount, filtersRoute, productQuery, readFilters, type CatalogFilters } from '../utils/catalog';
 
-/** Filtreler ve sayfa adreste tutulur: geri dönünce ve bağlantı paylaşılınca korunur. */
-export function ProductsPage() {
-  const { data, route, navigate, replaceRoute } = useApp();
+/** Filtreler ve sayfa adreste tutulur: geri dönünce ve bağlantı paylaşılınca korunur. `category` ana ya da alt kategoridir; verilmezse tüm ürünler listelenir. */
+export function ProductsPage({ category }: { category?: Category }) {
+  const { data, route, selectedCategory, replaceRoute } = useApp();
   const filters = useMemo(() => readFilters(route), [route]);
   const minPrice = useDebounced(filters.minPrice);
   const maxPrice = useDebounced(filters.maxPrice);
-  const { page: result, loading, error } = useProducts(productQuery({ ...filters, minPrice, maxPrice }));
+  const { page: result, loading, error } = useProducts(productQuery({ ...filters, minPrice, maxPrice }, category));
 
   // Ürün sayısı azaldıysa eski bir bağlantıdaki sayfa artık olmayabilir; son sayfa açılır.
   const settled = !loading && minPrice === filters.minPrice && maxPrice === filters.maxPrice;
   const lastPage = result && settled ? Math.max(0, result.totalPages - 1) : undefined;
   useEffect(() => {
-    if (lastPage !== undefined && filters.page > lastPage) replaceRoute(filtersRoute({ ...filters, page: lastPage }));
-  }, [filters, lastPage, replaceRoute]);
+    if (lastPage !== undefined && filters.page > lastPage) replaceRoute(filtersRoute({ ...filters, page: lastPage }, category));
+  }, [category, filters, lastPage, replaceRoute]);
 
   if (!data) return null;
   const copy = data.content.products;
-  const { category, subcategory, sort } = filters;
-  const title = category === 'all' ? copy.title : data.categories.find((item) => item.id === category)?.label ?? copy.title;
-  const subcategories = data.subcategories.filter((item) => item.parentId === category);
-  const filtered = activeFilterCount(filters) > 0 || Boolean(subcategory);
-  const change = (changes: Partial<CatalogFilters>) => replaceRoute(filtersRoute({ ...filters, page: 0, ...changes }));
-  const clear = () => replaceRoute(filtersRoute({ category, subcategory, sort }));
+  const parent = data.categories.find((item) => item.id === selectedCategory);
+  const subcategories = data.subcategories.filter((item) => item.parentId === selectedCategory);
+  const filtered = activeFilterCount(filters) > 0;
+  const change = (changes: Partial<CatalogFilters>) => replaceRoute(filtersRoute({ ...filters, page: 0, ...changes }, category));
+  const clear = () => replaceRoute(filtersRoute({ sort: filters.sort }, category));
   const products = () => {
     if (error) return <p className="page-error" role="alert">{error}</p>;
     if (!result) return <ProductGridSkeleton count={8} />;
     if (result.totalElements) {
       return (
         <div className="product-results" aria-busy={loading}>
-          <ProductGrid products={result.content} />
-          <Pagination page={result.page} totalPages={result.totalPages} onOpen={(page) => navigate(filtersRoute({ ...filters, page }))} />
+          <ProductGrid products={result.content} aboveFold />
+          <Pagination page={result.page} totalPages={result.totalPages} routeOf={(page) => filtersRoute({ ...filters, page }, category)} />
         </div>
       );
     }
     return filtered
-      ? <EmptyState title={copy.noMatch} text={copy.noMatchHint} actionLabel={copy.clearFilters} onAction={() => replaceRoute(filtersRoute({ category, sort }))} />
-      : <EmptyState title={copy.empty} text={copy.emptyHint} actionLabel={copy.showAll} onAction={() => navigate(ROUTES.PRODUCTS)} />;
+      ? <EmptyState title={copy.noMatch} text={copy.noMatchHint} actionLabel={copy.clearFilters} onAction={clear} />
+      : <EmptyState title={copy.empty} text={copy.emptyHint} actionLabel={copy.showAll} actionRoute={ROUTES.PRODUCTS} />;
   };
 
   return (
     <main className="page-with-padding">
-      <PageTitle title={title} subtitle={result && `${result.totalElements} ${copy.resultSuffix}`} />
+      <PageTitle title={category?.label ?? copy.title} subtitle={result && `${result.totalElements} ${copy.resultSuffix}`} />
+      {category?.description && <p className="category-description">{category.description}</p>}
+      <p className="visually-hidden" role="status">{loading || error || !result ? '' : `${result.totalElements} ${copy.resultSuffix}`}</p>
       <CategoryTabs />
-      {subcategories.length > 1 && (
-        <div className="subcategories" role="group" aria-label={copy.subcategories}>
-          {[{ id: '', label: copy.allOfCategory }, ...subcategories].map((item) => (
-            <button key={item.id} aria-pressed={subcategory === item.id} onClick={() => change({ subcategory: item.id })}>{item.label}</button>
+      {parent && subcategories.length > 1 && (
+        <nav className="subcategories" aria-label={copy.subcategories}>
+          {[parent, ...subcategories].map((item) => (
+            <Link key={item.id} aria-current={category?.id === item.id ? 'page' : undefined} to={filtersRoute({ ...filters, page: 0 }, item)}>{item === parent ? copy.allOfCategory : item.label}</Link>
           ))}
-        </div>
+        </nav>
       )}
-      {(filtered || result?.totalElements !== 0) && <CatalogToolbar key={category} filters={filters} onChange={change} onClear={clear} />}
+      {(filtered || result?.totalElements !== 0) && <CatalogToolbar key={selectedCategory} filters={filters} onChange={change} onClear={clear} />}
       {products()}
     </main>
   );

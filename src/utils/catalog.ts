@@ -1,13 +1,14 @@
 import { PRODUCTS_PER_PAGE, ROUTES } from '../constants/app';
+import type { Category } from '../models';
 import type { ProductQuery } from '../services/contracts';
+import { categoryRoute } from './categories';
+import { queryOf } from './routes';
 
 export const SORT_KEYS = ['recommended', 'newest', 'price-asc', 'price-desc'] as const;
 export type SortKey = (typeof SORT_KEYS)[number];
 const SORT_PARAMS: Record<SortKey, ProductQuery['sort']> = { recommended: 'RECOMMENDED', newest: 'NEWEST', 'price-asc': 'PRICE_ASC', 'price-desc': 'PRICE_DESC' };
 
 export interface CatalogFilters {
-  category: string;
-  subcategory: string;
   sort: SortKey;
   minPrice: string;
   maxPrice: string;
@@ -23,11 +24,9 @@ export const priceDigits = (value: string | null): string => (value ?? '').repla
 export const pageFrom = (query: URLSearchParams): number => Math.max(0, Math.floor(Number(query.get('page') ?? 1)) - 1 || 0);
 
 export function readFilters(route: string): CatalogFilters {
-  const query = new URLSearchParams(route.split('?')[1] ?? '');
+  const query = queryOf(route);
   const sort = query.get('sort') as SortKey;
   return {
-    category: query.get('category') || 'all',
-    subcategory: query.get('sub') ?? '',
     sort: SORT_KEYS.includes(sort) ? sort : 'recommended',
     minPrice: priceDigits(query.get('min')),
     maxPrice: priceDigits(query.get('max')),
@@ -37,18 +36,27 @@ export function readFilters(route: string): CatalogFilters {
   };
 }
 
-export function filtersRoute(filters: Partial<CatalogFilters>): string {
+function filtersQuery(filters: Partial<CatalogFilters>): URLSearchParams {
   const query = new URLSearchParams();
-  if (filters.category) query.set('category', filters.category);
-  if (filters.subcategory) query.set('sub', filters.subcategory);
   if (filters.sort && filters.sort !== 'recommended') query.set('sort', filters.sort);
   if (filters.minPrice) query.set('min', filters.minPrice);
   if (filters.maxPrice) query.set('max', filters.maxPrice);
   if (filters.inStock) query.set('stock', '1');
   if (filters.onSale) query.set('sale', '1');
   if (filters.page) query.set('page', String(filters.page + 1));
-  const result = query.toString();
-  return result ? `${ROUTES.PRODUCTS}?${result}` : ROUTES.PRODUCTS;
+  return query;
+}
+
+/** Kategori adresin yolunda, süzgeçler sorgusunda durur; kategori verilmezse tüm ürünler listelenir. */
+export function filtersRoute(filters: Partial<CatalogFilters>, category?: Category): string {
+  const query = filtersQuery(filters);
+  const path = category ? categoryRoute(category) : ROUTES.PRODUCTS;
+  return query.size ? `${path}?${query}` : path;
+}
+
+export function searchRoute(keyword: string, filters: Partial<CatalogFilters>): string {
+  const query = new URLSearchParams([...(keyword ? [['q', keyword]] : []), ...filtersQuery(filters)]);
+  return query.size ? `${ROUTES.SEARCH}?${query}` : ROUTES.SEARCH;
 }
 
 /** Panelde açık olan filtre sayısı; fiyat aralığı tek filtre sayılır. */
@@ -57,9 +65,9 @@ export function activeFilterCount({ minPrice, maxPrice, inStock, onSale }: Catal
 }
 
 /** Süzgeçleri backend'in beklediği sorguya çevirir. */
-export function productQuery({ category, subcategory, sort, minPrice, maxPrice, inStock, onSale, page }: CatalogFilters): ProductQuery {
+export function productQuery({ sort, minPrice, maxPrice, inStock, onSale, page }: CatalogFilters, category?: Category): ProductQuery {
   return {
-    categoryId: subcategory || (category === 'all' ? undefined : category),
+    categoryId: category?.id,
     minPrice, maxPrice, inStock, onSale, page,
     sort: SORT_PARAMS[sort],
     size: PRODUCTS_PER_PAGE,

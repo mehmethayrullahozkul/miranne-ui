@@ -3,6 +3,7 @@ import { useRuntime } from '../context/RuntimeContext';
 import { useToast } from '../context/ToastContext';
 import { useApp } from '../hooks/useApp';
 import type { Address, AddressInput } from '../models';
+import { focusFirstInvalid } from '../utils/pageFocus';
 import { toApiPhone } from '../utils/phone';
 import { hasErrors, savedAddressRules, validate, type FieldErrors } from '../utils/validation';
 import { CityDistrictFields } from './CityDistrictFields';
@@ -37,7 +38,7 @@ export function AddressForm({ address, onSaved, onCancel }: AddressFormProps) {
     const nextErrors = validate({ ...form, neighborhood: form.neighborhood ?? '', postalCode: form.postalCode ?? '' }, savedAddressRules);
     setErrors(nextErrors);
     if (hasErrors(nextErrors)) {
-      window.requestAnimationFrame(() => formElement.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+      focusFirstInvalid(formElement.current);
       return;
     }
     setSaving(true);
@@ -48,19 +49,19 @@ export function AddressForm({ address, onSaved, onCancel }: AddressFormProps) {
     } catch (caught) { showToast(caught instanceof Error ? caught.message : 'Adres kaydedilemedi.', { tone: 'error' }); }
     finally { setSaving(false); }
   };
-  const field = (key: AddressField, label: string, autoComplete?: string) => (
-    <FormField id={`address-${key}`} label={label} autoComplete={autoComplete} value={form[key] ?? ''} error={errors[key]} onChange={(event) => update({ [key]: event.target.value })} />
+  const field = (key: AddressField, label: string, required: boolean, autoComplete?: string) => (
+    <FormField required={required} id={`address-${key}`} label={label} autoComplete={autoComplete} value={form[key] ?? ''} error={errors[key]} onChange={(event) => update({ [key]: event.target.value })} />
   );
 
   return (
     <form className="account-form" ref={formElement} noValidate onSubmit={(event) => void submit(event)}>
-      {field('title', 'Adres başlığı')}
-      {field('fullName', 'Alıcı adı soyadı', 'name')}
-      <PhoneField id="address-phone" label="Telefon" value={form.phone} error={errors.phone} onValueChange={(phone) => update({ phone })} />
+      {field('title', 'Adres başlığı', true)}
+      {field('fullName', 'Alıcı adı soyadı', true, 'name')}
+      <PhoneField required id="address-phone" label="Telefon" value={form.phone} error={errors.phone} onValueChange={(phone) => update({ phone })} />
       <CityDistrictFields idPrefix="address" city={form.city} district={form.district} cityError={errors.city} districtError={errors.district} onChange={update} />
-      {field('neighborhood', 'Mahalle (isteğe bağlı)')}
-      {field('addressLine', 'Açık adres', 'street-address')}
-      {field('postalCode', 'Posta kodu (isteğe bağlı)', 'postal-code')}
+      {field('neighborhood', 'Mahalle (isteğe bağlı)', false)}
+      {field('addressLine', 'Açık adres', true, 'street-address')}
+      {field('postalCode', 'Posta kodu (isteğe bağlı)', false, 'postal-code')}
       <CheckboxField label="Varsayılan adresim olsun" checked={form.isDefault} onChange={(isDefault) => update({ isDefault })} />
       <div className="account-form-actions wide">
         <PrimaryButton fullWidth={false} disabled={saving}>{address ? 'Değişiklikleri kaydet' : 'Adresi kaydet'}</PrimaryButton>

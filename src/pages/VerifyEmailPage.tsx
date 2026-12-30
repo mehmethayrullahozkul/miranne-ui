@@ -2,12 +2,15 @@ import { useState, type FormEvent } from 'react';
 import { DocumentTitle } from '../components/DocumentTitle';
 import { EmailCodeField, isCompleteCode } from '../components/EmailCodeField';
 import { FormField } from '../components/FormField';
+import { LoginPrompt } from '../components/LoginPrompt';
 import { PrimaryButton } from '../components/PrimaryButton';
-import { ROUTES, VERIFICATION_CODE_RESEND_TOO_SOON } from '../constants/app';
+import { EMAIL_VERIFIED, VERIFICATION_CODE_RESEND_TOO_SOON } from '../constants/app';
 import { useRuntime } from '../context/RuntimeContext';
 import { useToast } from '../context/ToastContext';
 import { useApp } from '../hooks/useApp';
 import { ApiError } from '../services/httpClient';
+import { focusFirstInvalid } from '../utils/pageFocus';
+import { queryOf } from '../utils/routes';
 import { isValidEmail } from '../utils/validation';
 
 /** Kayıttan sonra açılır (kod kayıtta gönderildi) ya da giriş sayfasındaki bağlantıyla (önce kod istenir). */
@@ -15,7 +18,7 @@ export function VerifyEmailPage() {
   const { services } = useRuntime();
   const { data, route, navigate } = useApp();
   const showToast = useToast();
-  const [email, setEmail] = useState(() => new URLSearchParams(route.split('?')[1] ?? '').get('email') ?? '');
+  const [email, setEmail] = useState(() => queryOf(route).get('email') ?? '');
   const [sentAt, setSentAt] = useState<number | null>(() => (email ? Date.now() : null));
   const [code, setCode] = useState('');
   const [fieldError, setFieldError] = useState('');
@@ -23,6 +26,7 @@ export function VerifyEmailPage() {
   const [submitting, setSubmitting] = useState(false);
   if (!data) return null;
   const copy = data.content.auth;
+  if (route === EMAIL_VERIFIED) return <LoginPrompt title={copy.verifiedTitle} text={copy.verifiedHint} />;
 
   const sendCode = async () => {
     setSubmitting(true); setSubmitError('');
@@ -37,14 +41,14 @@ export function VerifyEmailPage() {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (sentAt === null) {
-      if (!isValidEmail(email)) { setFieldError(copy.invalidEmail); return; }
+      if (!isValidEmail(email)) { setFieldError(copy.invalidEmail); focusFirstInvalid(event.currentTarget); return; }
       setFieldError('');
       await sendCode();
       return;
     }
-    if (!isCompleteCode(code)) { setFieldError(copy.invalidCode); return; }
+    if (!isCompleteCode(code)) { setFieldError(copy.invalidCode); focusFirstInvalid(event.currentTarget); return; }
     setFieldError(''); setSubmitError(''); setSubmitting(true);
-    try { await services.auth.verifyEmail(email.trim(), code); showToast(copy.verified); navigate(ROUTES.LOGIN); }
+    try { await services.auth.verifyEmail(email.trim(), code); navigate(EMAIL_VERIFIED); }
     catch (caught) { setSubmitError(caught instanceof Error ? caught.message : 'E-posta doğrulanamadı.'); }
     finally { setSubmitting(false); }
   };
@@ -55,7 +59,7 @@ export function VerifyEmailPage() {
       {submitError && <p className="page-error" role="alert">{submitError}</p>}
       <form onSubmit={(event) => void submit(event)} noValidate>
         {sentAt === null
-          ? <FormField id="verify-email" type="email" autoComplete="email" label={copy.email} value={email} error={fieldError} onChange={(event) => setEmail(event.target.value)} />
+          ? <FormField required id="verify-email" type="email" autoComplete="email" label={copy.email} value={email} error={fieldError} onChange={(event) => setEmail(event.target.value)} />
           : <>
             <EmailCodeField id="verify-code" email={email.trim()} sentAt={sentAt} code={code} error={fieldError} resending={submitting} onCodeChange={setCode} onResend={() => void sendCode()} />
             <button className="text-link auth-resend" type="button" onClick={() => { setSentAt(null); setCode(''); setFieldError(''); }}>{copy.changeEmail}</button>

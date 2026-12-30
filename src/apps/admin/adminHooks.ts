@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DependencyList, type FormEvent } from 'react';
 import { useToast } from '../../context/ToastContext';
+import { ApiError } from '../../services/httpClient';
+import { focusFirstInvalid } from '../../utils/pageFocus';
 import { hasErrors, validate, type FieldErrors, type Rule } from '../../utils/validation';
 import { useUnsavedChanges } from './unsavedChanges';
 
@@ -32,9 +34,11 @@ interface FormOptions<T extends Values> {
   check?: (values: T) => FieldErrors;
   /** Formun `values` dışında tuttuğu alanlar; kaydedilmemiş değişiklik uyarısı bunlara da bakar. */
   extra?: unknown;
+  /** Backend hata kodu -> hatanın gösterileceği alan. Burada olmayan hatalar bildirimde yazar. */
+  fieldOfError?: Record<number, keyof T & string>;
 }
 
-export function useForm<T extends Values>({ initial, rules, check, extra }: FormOptions<T>) {
+export function useForm<T extends Values>({ initial, rules, check, extra, fieldOfError }: FormOptions<T>) {
   const showToast = useToast();
   const [values, setValues] = useState<T>(initial);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -57,13 +61,18 @@ export function useForm<T extends Values>({ initial, rules, check, extra }: Form
     const found = { ...check?.(values), ...validate(values, rules as Record<string, Rule>) };
     setErrors(found);
     if (hasErrors(found)) {
-      window.requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+      focusFirstInvalid(form.current);
       return;
     }
     setSaving(true);
     const undoSaved = markSaved();
     try { await save(values); }
-    catch (caught) { undoSaved(); showToast(errorText(caught), { tone: 'error' }); }
+    catch (caught) {
+      undoSaved();
+      const key = caught instanceof ApiError ? fieldOfError?.[caught.code ?? 0] : undefined;
+      if (key) { setErrors({ [key]: errorText(caught) }); focusFirstInvalid(form.current); }
+      else showToast(errorText(caught), { tone: 'error' });
+    }
     finally { setSaving(false); }
   };
   return { values, errors, saving, form, set, field, submit };

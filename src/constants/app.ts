@@ -4,7 +4,7 @@ export type StoreTheme = 'blue' | 'pink-purple';
 
 export const ROUTES = {
   HOME: '/',
-  PRODUCTS: '/products',
+  PRODUCTS: '/urunler',
   SEARCH: '/search',
   LOGIN: '/login',
   REGISTER: '/register',
@@ -20,13 +20,18 @@ export const ROUTES = {
   COUPONS: '/coupons',
   TRACK_ORDER: '/track-order',
   CHECKOUT: '/checkout',
-  CONTACT: '/contact',
+  CONTACT: '/iletisim',
 } as const;
-/** Şifre değişince bütün oturumlar kapanır; giriş sayfası nedenini yazar. */
-export const PASSWORD_CHANGED_LOGIN = `${ROUTES.LOGIN}?password=changed`;
+/** Şifre değişince bütün oturumlar kapanır; sayfa nedenini yazar ve girişe götürür. */
+export const PASSWORD_CHANGED = `${ROUTES.RESET_SUCCESS}?password=changed`;
+export const EMAIL_VERIFIED = `${ROUTES.VERIFY_EMAIL}?verified=1`;
+/** Buralardan giriş yapan ziyaretçi aynı sayfaya değil, hesabına döner. */
+export const AUTH_ROUTES: string[] = [ROUTES.LOGIN, ROUTES.REGISTER, ROUTES.FORGOT_PASSWORD, ROUTES.RESET_PASSWORD, ROUTES.RESET_SUCCESS, ROUTES.VERIFY_EMAIL];
 
 export const APP_CONFIG = {
   toastDurationMs: 5000,
+  /** Düğmeli bildirim, düğmesine klavyeyle de yetişilebilsin diye daha uzun durur. */
+  actionToastDurationMs: 15000,
 } as const;
 
 /** E-posta doğrulama kodu: süresi ve yeni kod isteme aralığı backend'deki değerlerle aynıdır. */
@@ -46,6 +51,11 @@ export const INVALID_VERIFICATION_CODE = 1006;
 export const ORDER_TOTAL_CHANGED = 1038;
 /** Onaylanan yasal metinlerin yeni sürümü yayımlandı (backend'deki ErrorResponse kodu). */
 export const LEGAL_TEXTS_CHANGED = 1039;
+/** Link belirteci başka bir kategoride ya da üründe kullanılıyor (backend'deki ErrorResponse kodları). */
+export const CATEGORY_SLUG_TAKEN = 1026;
+export const PRODUCT_SLUG_TAKEN = 1087;
+/** Görselin küçük kopyaları eksik ya da görselle uyuşmuyor (backend'deki ErrorResponse kodu). */
+export const IMAGE_COPIES_REJECTED = 1062;
 /** Stok, yönetici düzenlerken değişti (backend'deki ErrorResponse kodu). */
 export const STOCK_CHANGED = 1086;
 
@@ -55,8 +65,10 @@ export const PRODUCTS_PER_PAGE = 24;
 /** Backend'deki arama sınırıyla aynıdır. */
 export const MAX_KEYWORD_LENGTH = 100;
 
-export const PRODUCT_DETAIL_PREFIX = '/product/';
-export const LEGAL_PREFIX = '/legal/';
+export const PRODUCT_DETAIL_PREFIX = '/urun/';
+/** Ana kategoriler ve alt kategoriler için ortaktır. */
+export const CATEGORY_PREFIX = '/kategori/';
+export const LEGAL_PREFIX = '/yasal/';
 
 /** Anahtarlar backend'deki LegalTextType değerleridir. */
 export const LEGAL_SLUGS = {

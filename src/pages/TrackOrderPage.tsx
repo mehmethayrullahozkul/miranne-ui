@@ -7,13 +7,14 @@ import { useRuntime } from '../context/RuntimeContext';
 import { useApp } from '../hooks/useApp';
 import type { Order } from '../models';
 import { ApiError } from '../services/httpClient';
+import { queryOf } from '../utils/routes';
 
 const tokenKey = (orderNumber: string) => `miranne.checkout-token.${orderNumber}`;
 
 export function TrackOrderPage() {
   const { services } = useRuntime();
   const { route } = useApp();
-  const initialNumber = new URLSearchParams(route.split('?')[1] ?? '').get('order') ?? '';
+  const initialNumber = queryOf(route).get('order') ?? '';
   const [number, setNumber] = useState(initialNumber);
   const [email, setEmail] = useState('');
   const [order, setOrder] = useState<Order | null>(null);

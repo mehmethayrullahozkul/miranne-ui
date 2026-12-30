@@ -1,7 +1,9 @@
 .product-detail-page { padding-bottom: var(--space-7); }
-.breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); padding: var(--space-1) var(--page-gutter); color: var(--color-muted); font-size: var(--text-sm); }
-.breadcrumb button { min-height: var(--tap-size); padding: 0; border: 0; background: none; cursor: pointer; }
-.breadcrumb button:hover { color: var(--color-primary); text-decoration: underline; text-underline-offset: 3px; }
+.breadcrumb { padding: var(--space-1) var(--page-gutter); color: var(--color-muted); font-size: var(--text-sm); }
+.breadcrumb ol { display: flex; flex-wrap: wrap; gap: 0 var(--space-2); margin: 0; padding: 0; list-style: none; }
+.breadcrumb li { display: flex; min-width: 0; min-height: var(--tap-size); align-items: center; gap: var(--space-2); overflow-wrap: anywhere; }
+.breadcrumb a { display: flex; min-height: var(--tap-size); align-items: center; color: inherit; text-decoration: none; }
+.breadcrumb a:hover { color: var(--color-primary); text-decoration: underline; text-underline-offset: 3px; }
 
 .gallery { min-width: 0; }
 .gallery-strip { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
@@ -43,7 +45,8 @@
 .detail-facts li { display: flex; align-items: flex-start; gap: var(--space-2); }
 .detail-facts svg { flex: none; margin-top: 3px; color: var(--color-success); }
 .detail-copy h2 { margin-bottom: var(--space-2); font-size: var(--text-lg); }
-.detail-copy > p { max-width: 60ch; color: var(--color-muted); }
+.detail-copy > p { max-width: 60ch; color: var(--color-muted); overflow-wrap: anywhere; }
+.detail-care { white-space: pre-line; }
 .detail-copy > .detail-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-5); margin: 0; font-size: var(--text-sm); }
 .similar-products { padding: var(--space-6) var(--page-gutter) 0; }
 
@@ -52,8 +55,14 @@
 .buy-bar strong { font-size: var(--text-lg); }
 
 @media (max-width: 767px) {
+  /* Konum telefonda tek satırda kalır; sığmayan ad kısaltılır. */
+  .breadcrumb ol { flex-wrap: nowrap; }
+  .breadcrumb li { min-width: 46px; white-space: nowrap; }
+  .breadcrumb svg { flex: none; }
+  .breadcrumb li[aria-current] { flex: 1 1 0; }
+  .breadcrumb :is(a, li[aria-current]) { display: block; min-width: 24px; line-height: var(--tap-size); overflow: hidden; text-overflow: ellipsis; }
   .app-shell:has(.buy-bar) .app-footer { padding-bottom: 76px; }
-  .app-shell:has(.buy-bar) ~ .toast-region { bottom: calc(88px + env(safe-area-inset-bottom)); }
+  .app-shell:has(.buy-bar) .toast-region { bottom: calc(88px + env(safe-area-inset-bottom)); }
 }
 @media (min-width: 768px) {
   .product-detail-page { padding-top: var(--space-4); padding-bottom: var(--space-8); }
