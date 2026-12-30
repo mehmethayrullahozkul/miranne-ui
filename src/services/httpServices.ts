@@ -1,6 +1,6 @@
 import type { RuntimeEnvironment } from '../config/runtimeConfig';
 import fallbackProductImage from '../../images/gorsel_2.png';
-import type { Address, AdminOrder, AdminStoreInfo, AuditEntry, BankTransferDetails, Cart, Category, Coupon, CouponAssignment, CustomerCoupon, DashboardStats, LegalText, Money, Order, PageResult, Product, ProductSize, ShippingSettings, SizeGroup, StoreInfo, User } from '../models';
+import type { Address, AdminOrder, AdminReview, AdminStoreInfo, AuditEntry, BankTransferDetails, Cart, Category, Coupon, CouponAssignment, CustomerCoupon, DashboardStats, LegalText, Money, Order, OwnReview, PageResult, Product, ProductReviews, ProductSize, ShippingSettings, SizeGroup, StoreInfo, User } from '../models';
 import { authSession, createPkceChallenge, randomUrlSafe } from './authSession';
 import type { CategoryInput, CouponInput, MiranneServices, ProductInput, StoreInfoInput } from './contracts';
 import { ApiError, HttpClient } from './httpClient';
@@ -269,6 +269,15 @@ export function createHttpServices(environment: RuntimeEnvironment): MiranneServ
       remove: async (productId) => { await client.request(`/api/v1/favorites/${productId}`, { method: 'DELETE' }); },
       productIds: async () => client.request<string[]>('/api/v1/favorites/product-ids'),
     },
+    reviews: {
+      list: async (productId, page, size) => client.request<ProductReviews>(`/api/v1/products/${productId}/reviews${queryString({ page, size })}`, { authenticated: false }),
+      getOwn: async (productId) => {
+        const { canReview, review } = await client.request<{ canReview: boolean; review?: OwnReview | null }>(`/api/v1/reviews/mine${queryString({ productId })}`);
+        return { canReview, review: review ?? undefined };
+      },
+      create: async (productId, rating, comment) => client.request<OwnReview>('/api/v1/reviews', { method: 'POST', body: json({ productId, rating, comment }) }),
+      remove: async (id) => { await client.request(`/api/v1/reviews/${id}`, { method: 'DELETE' }); },
+    },
     orders: {
       list: async (page = 0, size = 20) => mapPage(await client.request<PageDto<Record<string, unknown>>>(`/api/v1/orders${queryString({ page, size })}`), mapOrder),
       create: async (input) => mapOrder(await client.request<Record<string, unknown>>('/api/v1/orders', { method: 'POST', body: json(input) })),
@@ -335,6 +344,9 @@ export function createHttpServices(environment: RuntimeEnvironment): MiranneServ
       updateStoreInfo: async (input) => client.request<AdminStoreInfo>('/api/v1/admin/store/info', { method: 'PUT', body: storeInfoRequest(input) }),
       updateLegalText: async (type, body) => client.request<LegalText>(`/api/v1/admin/store/legal-texts/${type}`, { method: 'PUT', body: json({ body }) }),
       searchAuditLog: async (query = {}) => mapPage(await client.request<PageDto<AuditEntry>>(`/api/v1/admin/audit-log${queryString(query)}`), (entry) => entry),
+      searchReviews: async (query) => client.request<PageResult<AdminReview>>(`/api/v1/admin/reviews${queryString(query)}`),
+      approveReview: async (id) => { await client.request(`/api/v1/admin/reviews/${id}/approve`, { method: 'POST' }); },
+      rejectReview: async (id, reason) => { await client.request(`/api/v1/admin/reviews/${id}/reject`, { method: 'POST', body: json({ reason }) }); },
       searchCoupons: async (query = {}) => mapPage(await client.request<PageDto<CouponDto>>(`/api/v1/admin/coupons${queryString(query)}`), mapCoupon),
       getCoupon: async (id) => mapCoupon(await client.request<CouponDto>(`/api/v1/admin/coupons/${id}`)),
       createCoupon: async (input: CouponInput) => mapCoupon(await client.request<CouponDto>('/api/v1/admin/coupons', { method: 'POST', body: json(couponRequest(input)) })),

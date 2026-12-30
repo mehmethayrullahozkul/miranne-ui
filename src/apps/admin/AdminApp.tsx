@@ -18,6 +18,7 @@ import { OrderDetail } from './OrderDetail';
 import { OrdersSection } from './OrdersSection';
 import { ProductEditor } from './ProductEditor';
 import { ProductsSection } from './ProductsSection';
+import { ReviewsSection } from './ReviewsSection';
 import { ShippingSection } from './ShippingSection';
 import { SizesSection } from './SizesSection';
 import { StoreInfoSection } from './StoreInfoSection';
@@ -127,6 +128,7 @@ function Section({ route }: { route: AdminRoute }) {
     case 'orders': return id ? <OrderDetail id={id} /> : <OrdersSection route={route} />;
     case 'products': return id ? <ProductEditor id={id} /> : <ProductsSection route={route} />;
     case 'coupons': return id ? <CouponEditor id={id} /> : <CouponsSection route={route} />;
+    case 'reviews': return <ReviewsSection route={route} />;
     case 'categories': return <CategoriesSection />;
     case 'sizes': return <SizesSection />;
     case 'home': return <HomeSection />;

@@ -8,6 +8,7 @@ import { Link } from '../components/Link';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { ProductGallery } from '../components/ProductGallery';
 import { ProductGrid } from '../components/ProductGrid';
+import { ProductReviews } from '../components/ProductReviews';
 import { QuantityControl } from '../components/QuantityControl';
 import { SizePicker } from '../components/SizePicker';
 import { LEGAL_PREFIX, LEGAL_SLUGS, LEGAL_TITLES, ROUTES } from '../constants/app';
@@ -62,6 +63,7 @@ export function ProductDetailPage({ slug }: { slug: string }) {
         <ProductGallery product={product} />
         <ProductPurchase product={product} upToDate={upToDate} />
       </div>
+      <ProductReviews key={product.id} productId={product.id} />
       {similar.length > 0 && <section className="similar-products"><div className="section-heading"><h2>{copy.similar}</h2></div><ProductGrid products={similar} /></section>}
     </main>
   );

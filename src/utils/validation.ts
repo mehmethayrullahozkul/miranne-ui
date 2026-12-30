@@ -43,6 +43,9 @@ export const profileRules = { firstName: requiredText(100), lastName: requiredTe
 export const savedAddressRules = { ...addressRules, title: requiredText(100), fullName: requiredText(200) };
 export const guestCheckoutRules = { ...addressRules, firstName: requiredText(100), lastName: requiredText(100), email };
 
+export const MAX_REVIEW_LENGTH = 1000;
+export const reviewRules = { rating: ((value) => (value ? undefined : content.reviews.chooseRating)) as Rule, comment: requiredText(MAX_REVIEW_LENGTH) };
+
 /** Yalnızca hatalı alanları içerir; boş nesne formun geçerli olduğu anlamına gelir. */
 export function validate<K extends string>(values: Record<NoInfer<K>, string>, rules: Record<K, Rule>): FieldErrors<K> {
   const errors: FieldErrors<K> = {};

@@ -283,6 +283,39 @@ export interface PageResult<T> {
   totalPages: number;
 }
 
+export type ReviewStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+/** Mağazada yayımlanan ürün yorumu. */
+export interface Review {
+  id: string;
+  /** Ad ve soyadın baş harfi: "Ayşe D." */
+  authorName: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+}
+
+/** Müşterinin kendi yorumu; yalnızca APPROVED yorum yayındadır. */
+export interface OwnReview extends Review {
+  status: ReviewStatus;
+  /** Yorum reddedilmediyse boş metindir. */
+  rejectionReason: string;
+}
+
+export interface AdminReview extends OwnReview { productId: string; productName: string }
+
+export interface ProductReviews {
+  /** Yayımlanan bütün yorumların ortalaması; yorum yoksa 0. */
+  averageRating: number;
+  reviews: PageResult<Review>;
+}
+
+export interface CustomerReview {
+  /** Müşteri ürünü teslim aldıysa ve henüz yorum yazmadıysa doğrudur. */
+  canReview: boolean;
+  review?: OwnReview;
+}
+
 /** Koşula özgü alanlar `type` değerine göre değişir. */
 export type CouponCondition = { type: string } & Record<string, unknown>;
 
