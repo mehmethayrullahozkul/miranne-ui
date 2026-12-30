@@ -1,11 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { PrimaryButton } from '../../components/PrimaryButton';
+import { STOCK_CHANGED } from '../../constants/app';
 import { useRuntime } from '../../context/RuntimeContext';
 import { useToast } from '../../context/ToastContext';
 import type { Product, SizeGroup } from '../../models';
+import { ApiError } from '../../services/httpClient';
 import { STOCK_STATUS_LABELS, stockStatusFor } from '../../utils/stock';
 import { errorText } from './adminHooks';
-import { sizeStockError, SizeStockFields, sizeStockOf, toSizesInput, totalStock } from './SizeStockFields';
+import { sizeStockError, SizeStockFields, sizeStockOf, stockBySizeOf, toSizesInput, totalStock } from './SizeStockFields';
+import { useUnsavedChanges } from './unsavedChanges';
 
 export function StockState({ product: { stockStatus } }: { product: Product }) {
   return <span className={`stock-state ${stockStatus === 'IN_STOCK' ? '' : 'low'}`}>{STOCK_STATUS_LABELS[stockStatus]}</span>;
@@ -17,6 +20,7 @@ export function StockEditor({ product, groups, onSaved }: { product: Product; gr
   const [value, setValue] = useState(() => sizeStockOf(product));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const markSaved = useUnsavedChanges(value);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -25,8 +29,15 @@ export function StockEditor({ product, groups, onSaved }: { product: Product; gr
     if (problem) return;
     const sizes = toSizesInput(value);
     setSaving(true);
-    try { await services.admin.updateStock(product.id, sizes, stockStatusFor(totalStock(sizes), product.stockStatus)); await onSaved(); showToast('Ölçüler ve stok kaydedildi'); }
-    catch (caught) { setError(errorText(caught)); }
+    const undoSaved = markSaved();
+    try { await services.admin.updateStock(product.id, sizes, stockBySizeOf(product), stockStatusFor(totalStock(sizes), product.stockStatus)); await onSaved(); showToast('Ölçüler ve stok kaydedildi'); }
+    catch (caught) {
+      if (caught instanceof ApiError && caught.code === STOCK_CHANGED) {
+        // Yeni stok yüklenince form baştan açılır; bu yüzden hata formun dışında gösterilir.
+        showToast(errorText(caught), { tone: 'error' });
+        await onSaved();
+      } else { undoSaved(); setError(errorText(caught)); }
+    }
     finally { setSaving(false); }
   };
 

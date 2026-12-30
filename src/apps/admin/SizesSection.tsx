@@ -73,13 +73,14 @@ function SizeGroupDialog({ group, onClose, onSaved }: { group?: SizeGroup; onClo
   const { form, errors, field, saving, submit } = useForm({
     initial: { name: group?.name ?? '' },
     rules: sizeGroupRules,
+    extra: options,
     check: () => options.reduce<FieldErrors>((found, option) => { const error = optionError(option, options); return error ? { ...found, [option.key]: error } : found; }, {}),
   });
   const change = (key: number, changes: Partial<OptionRow>) => setOptions((current) => current.map((option) => (option.key === key ? { ...option, ...changes } : option)));
   const moveUp = (index: number) => setOptions((current) => current.map((option, position) => (position === index - 1 ? current[index] : position === index ? current[index - 1] : option)));
 
   return (
-    <AdminDialog title={group ? 'Ölçü grubunu düzenle' : 'Yeni ölçü grubu'} onClose={onClose}>
+    <AdminDialog title={group ? 'Ölçü grubunu düzenle' : 'Yeni ölçü grubu'} asksBeforeClosing onClose={onClose}>
       {(close) => (
         <form className="admin-dialog-form" ref={form} noValidate onSubmit={(event) => void submit(async (values) => {
           const input = { name: values.name.trim(), options: options.map(({ id, name, description }) => ({ id, name: name.trim(), description: description.trim() })) };

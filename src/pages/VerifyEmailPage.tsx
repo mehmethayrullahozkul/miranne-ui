@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { DocumentTitle } from '../components/DocumentTitle';
 import { EmailCodeField, isCompleteCode } from '../components/EmailCodeField';
 import { FormField } from '../components/FormField';
 import { PrimaryButton } from '../components/PrimaryButton';
@@ -49,7 +50,7 @@ export function VerifyEmailPage() {
   };
 
   return (
-    <main className="auth-page"><section className="auth-card">
+    <main className="auth-page"><section className="auth-card"><DocumentTitle title={copy.verifyTitle} />
       <h1>{copy.verifyTitle}</h1><p>{copy.verifySubtitle}</p>
       {submitError && <p className="page-error" role="alert">{submitError}</p>}
       <form onSubmit={(event) => void submit(event)} noValidate>

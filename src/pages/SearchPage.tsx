@@ -1,4 +1,5 @@
 import { CategoryTabs } from '../components/CategoryTabs';
+import { DocumentTitle } from '../components/DocumentTitle';
 import { EmptyState } from '../components/EmptyState';
 import { Icon } from '../components/Icon';
 import { PageTitle } from '../components/PageTitle';
@@ -31,6 +32,7 @@ export function SearchPage() {
 
   return (
     <main className="search-page">
+      <DocumentTitle title={typed ? `“${typed}”` : copy.title} />
       <h1 className="visually-hidden">{copy.title}</h1>
       <div className="search-field"><Icon name="search" size={20} /><input type="search" autoFocus maxLength={MAX_KEYWORD_LENGTH} value={query} onChange={(event) => replaceRoute(searchRoute(event.target.value))} aria-label={copy.placeholder} placeholder={copy.placeholder} /></div>
       {!typed && <CategoryTabs />}

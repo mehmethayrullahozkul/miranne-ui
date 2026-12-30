@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { hasUnsavedChanges, leaveWithConfirmation } from './unsavedChanges';
 
 export const ADMIN_SECTIONS = [
   { id: 'dashboard', label: 'Genel bakış' },
@@ -9,6 +10,8 @@ export const ADMIN_SECTIONS = [
   { id: 'home', label: 'Ana sayfa' },
   { id: 'coupons', label: 'Kuponlar' },
   { id: 'shipping', label: 'Kargo' },
+  { id: 'store', label: 'Mağaza bilgileri' },
+  { id: 'texts', label: 'Yasal metinler' },
   { id: 'users', label: 'Müşteriler' },
 ] as const;
 
@@ -33,7 +36,12 @@ export function adminHref(section: AdminSection, id?: string, params?: Record<st
 }
 
 export const listHref = (section: AdminSection): string => lastList.get(section) || adminHref(section);
-export const openAdmin = (href: string): void => { window.location.hash = href; };
+/** Kayıttan ya da silmeden sonra sayfa açar; kaydedilmemiş değişiklik sorulmaz. */
+export function openAdmin(href: string): void {
+  if (href === window.location.hash) return;
+  leaving = true;
+  window.location.hash = href;
+}
 
 /** Süzgeci adreste tutar; boş değer adresten çıkar. Süzgeç değişince ilk sayfaya dönülür. */
 export function updateParams(route: AdminRoute, changes: Record<string, string>): void {
@@ -43,10 +51,26 @@ export function updateParams(route: AdminRoute, changes: Record<string, string>)
   window.location.replace(adminHref(route.section, undefined, Object.fromEntries(params)));
 }
 
-const subscribe = (onChange: () => void) => { window.addEventListener('hashchange', onChange); return () => window.removeEventListener('hashchange', onChange); };
+/** Ekrandaki sayfanın adresi. */
+let shownHash = window.location.hash;
+let leaving = false;
+
+function subscribe(onChange: () => void): () => void {
+  const showCurrent = () => { leaving = false; shownHash = window.location.hash; onChange(); };
+  const onHashChange = () => {
+    if (leaving || !hasUnsavedChanges()) { showCurrent(); return; }
+    // Bağlantı ve geri düğmesi adresi çoktan değiştirdi: sorulana kadar formun adresine dönülür.
+    const target = window.location.hash;
+    window.history.pushState(null, '', shownHash);
+    leaveWithConfirmation(() => openAdmin(target));
+  };
+  shownHash = window.location.hash;
+  window.addEventListener('hashchange', onHashChange);
+  return () => window.removeEventListener('hashchange', onHashChange);
+}
 
 export function useAdminRoute(): AdminRoute {
-  return parse(useSyncExternalStore(subscribe, () => window.location.hash));
+  return parse(useSyncExternalStore(subscribe, () => shownHash));
 }
 
 /** Adresteki sayfa 1'den, API'deki 0'dan başlar. */

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { PageTitle } from '../components/PageTitle';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { ListSkeleton } from '../components/Skeleton';
@@ -18,22 +19,31 @@ export function ContactPage() {
       {error && <p className="page-error" role="alert">{error}</p>}
       {!info && !error && <ListSkeleton label={copy.loading} />}
       {info && <>
-        <dl className="info-list">
-          <div><dt>{copy.email}</dt><dd><a href={`mailto:${info.email}`}>{info.email}</a></dd></div>
-          <div><dt>{copy.phone}</dt><dd><a href={phoneHref(info.phone)}>{info.phone}</a></dd></div>
-          <div><dt>{copy.workingHours}</dt><dd>{info.workingHours}</dd></div>
-        </dl>
-        <h2>{copy.companyTitle}</h2>
-        <dl className="info-list">
-          <div><dt>{copy.legalName}</dt><dd>{info.legalName}</dd></div>
-          <div><dt>{copy.address}</dt><dd>{info.address}</dd></div>
-          <div><dt>{copy.tax}</dt><dd>{info.taxOffice}, {info.taxNumber}</dd></div>
-        </dl>
+        <InfoList rows={[
+          [copy.email, info.email && <a href={`mailto:${info.email}`}>{info.email}</a>],
+          [copy.phone, info.phone && <a href={phoneHref(info.phone)}>{info.phone}</a>],
+          [copy.workingHours, info.workingHours],
+        ]} />
+        <InfoList title={copy.companyTitle} rows={[
+          [copy.legalName, info.legalName], [copy.address, info.address], [copy.taxOffice, info.taxOffice], [copy.taxNumber, info.taxNumber],
+        ]} />
       </>}
       <section className="info-callout">
         <p>{copy.trackingHint}</p>
         <PrimaryButton variant="secondary" fullWidth={false} onClick={() => navigate(ROUTES.TRACK_ORDER)}>{copy.trackingAction}</PrimaryButton>
       </section>
     </main>
+  );
+}
+
+/** Doldurulmamış bilgi gösterilmez; hiçbiri dolu değilse başlık da görünmez. */
+function InfoList({ title, rows }: { title?: string; rows: Array<[label: string, value: ReactNode]> }) {
+  const filled = rows.filter(([, value]) => value);
+  if (!filled.length) return null;
+  return (
+    <>
+      {title && <h2>{title}</h2>}
+      <dl className="info-list">{filled.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    </>
   );
 }

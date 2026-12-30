@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DependencyList, type FormEvent } from 'react';
 import { useToast } from '../../context/ToastContext';
 import { hasErrors, validate, type FieldErrors, type Rule } from '../../utils/validation';
+import { useUnsavedChanges } from './unsavedChanges';
 
 export const errorText = (caught: unknown, fallback = 'İşlem tamamlanamadı. Tekrar deneyin.'): string => (caught instanceof Error && caught.message ? caught.message : fallback);
 
@@ -29,14 +30,17 @@ interface FormOptions<T extends Values> {
   rules: Partial<Record<keyof T & string, Rule>>;
   /** Birden çok alana bakan kurallar. */
   check?: (values: T) => FieldErrors;
+  /** Formun `values` dışında tuttuğu alanlar; kaydedilmemiş değişiklik uyarısı bunlara da bakar. */
+  extra?: unknown;
 }
 
-export function useForm<T extends Values>({ initial, rules, check }: FormOptions<T>) {
+export function useForm<T extends Values>({ initial, rules, check, extra }: FormOptions<T>) {
   const showToast = useToast();
   const [values, setValues] = useState<T>(initial);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [saving, setSaving] = useState(false);
   const form = useRef<HTMLFormElement>(null);
+  const markSaved = useUnsavedChanges([values, extra]);
 
   const set = (key: keyof T & string, value: string) => {
     setValues((current) => ({ ...current, [key]: value }));
@@ -57,8 +61,9 @@ export function useForm<T extends Values>({ initial, rules, check }: FormOptions
       return;
     }
     setSaving(true);
+    const undoSaved = markSaved();
     try { await save(values); }
-    catch (caught) { showToast(errorText(caught), { tone: 'error' }); }
+    catch (caught) { undoSaved(); showToast(errorText(caught), { tone: 'error' }); }
     finally { setSaving(false); }
   };
   return { values, errors, saving, form, set, field, submit };

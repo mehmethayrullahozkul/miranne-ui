@@ -15,3 +15,7 @@
   .info-page { padding-top: var(--space-7); }
   .info-list > div { grid-template-columns: 180px 1fr; align-items: baseline; gap: var(--space-4); }
 }
+
+.legal-section p { white-space: pre-line; overflow-wrap: anywhere; }
+.privacy-note { margin: 0; color: var(--color-muted); font-size: var(--text-sm); }
+.privacy-note a { position: relative; color: var(--color-primary); text-underline-offset: 3px; }

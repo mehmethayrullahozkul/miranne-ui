@@ -18,7 +18,7 @@ export function isNonEmpty(value: string): boolean {
 
 export const optionalText = (max: number): Rule => (value) => (value.length > max ? `En fazla ${max} karakter girebilirsiniz.` : undefined);
 export const requiredText = (max = Infinity): Rule => (value) => (isNonEmpty(value) ? optionalText(max)(value) : content.auth.requiredField);
-const email: Rule = (value) => {
+export const email: Rule = (value) => {
   if (!isNonEmpty(value)) return content.auth.requiredField;
   return isValidEmail(value) ? undefined : content.auth.invalidEmail;
 };

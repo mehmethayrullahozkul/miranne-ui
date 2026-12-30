@@ -30,8 +30,10 @@
 .address-card footer { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); margin-top: var(--space-4); }
 .address-card .text-link { min-height: var(--tap-size); }
 .account-form-card { padding: var(--space-5); }
+.account-form-card > h2:focus { outline: none; }
 .account-form-card > h2, .checkout-summary h2 { margin-bottom: var(--space-4); font-size: var(--text-lg); }
 .account-form { display: grid; gap: var(--space-4); }
+.account-form-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 
 /* Kuponlar */
 .coupon-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--space-4); }

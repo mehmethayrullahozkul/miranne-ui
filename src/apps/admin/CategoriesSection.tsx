@@ -74,6 +74,7 @@ function CategoryDialog({ category, parent, order, onClose, onSaved }: Editing &
   const { form, errors, field, set, saving, submit } = useForm({
     initial: { name: category?.label ?? '', displayOrder: String(order), image: '' },
     rules: categoryRules,
+    extra: [active, image?.name],
     check: () => {
       const problem = image ? imageError(image) : category?.imageUrl ? undefined : 'Kategori görseli seçin.';
       return problem ? { image: problem } : {};
@@ -81,7 +82,7 @@ function CategoryDialog({ category, parent, order, onClose, onSaved }: Editing &
   });
   const title = category ? 'Kategoriyi düzenle' : parent ? `${parent.label} altına kategori ekle` : 'Yeni kategori';
   return (
-    <AdminDialog title={title} onClose={onClose}>
+    <AdminDialog title={title} asksBeforeClosing onClose={onClose}>
       {(close) => (
         <form className="admin-dialog-form" ref={form} noValidate onSubmit={(event) => void submit(async (values) => {
           const input = { name: values.name.trim(), displayOrder: Number(values.displayOrder), image: image ?? undefined };

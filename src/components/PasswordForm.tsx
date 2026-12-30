@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react';
 import { API_ERROR } from '../constants/app';
-import { useRuntime } from '../context/RuntimeContext';
 import { useToast } from '../context/ToastContext';
 import { useApp } from '../hooks/useApp';
 import { ApiError } from '../services/httpClient';
@@ -11,8 +10,7 @@ import { PrimaryButton } from './PrimaryButton';
 const EMPTY = { current: '', password: '', confirmation: '' };
 
 export function PasswordForm({ email }: { email: string }) {
-  const { services } = useRuntime();
-  const { data } = useApp();
+  const { data, changePassword } = useApp();
   const showToast = useToast();
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -29,18 +27,18 @@ export function PasswordForm({ email }: { email: string }) {
     if (hasErrors(nextErrors)) return;
     setSaving(true);
     try {
-      await services.auth.changePassword(form.current, form.password);
-      setForm(EMPTY);
-      showToast(profile.passwordChanged);
+      await changePassword(form.current, form.password);
     } catch (caught) {
+      setSaving(false);
       if (caught instanceof ApiError && caught.code === API_ERROR.INVALID_CURRENT_PASSWORD) setErrors({ current: caught.message });
       else showToast(caught instanceof Error ? caught.message : profile.passwordError, { tone: 'error' });
-    } finally { setSaving(false); }
+    }
   };
 
   return (
     <section className="account-form-card">
       <h2>{profile.passwordTitle}</h2>
+      <p className="field-hint">{profile.passwordHint}</p>
       <form className="account-form password-form" noValidate onSubmit={(event) => void submit(event)}>
         {/* Şifre yöneticisinin yeni şifreyi doğru hesaba kaydetmesi için. */}
         <input type="text" name="username" autoComplete="username" value={email} readOnly hidden />

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useRuntime } from '../context/RuntimeContext';
 import type { BankTransferDetails } from '../models';
-import { formatCurrency, formatTransferAmount } from '../utils/formatters';
+import { formatCurrency, formatLongDate, formatTransferAmount } from '../utils/formatters';
 import { CopyButton } from './CopyButton';
 
-export function BankTransferCard({ orderNumber, amount }: { orderNumber: string; amount: number }) {
+export function BankTransferCard({ orderNumber, amount, dueDate }: { orderNumber: string; amount: number; dueDate: string }) {
   const { services } = useRuntime();
   const [details, setDetails] = useState<BankTransferDetails | null>(null);
   const [error, setError] = useState('');
@@ -26,7 +26,7 @@ export function BankTransferCard({ orderNumber, amount }: { orderNumber: string;
   return (
     <section className="bank-transfer-card">
       <h2>Havale / EFT bilgileri</h2>
-      <p>Tutarı {details.bankName} hesabımıza gönderin ve açıklamaya sipariş numaranızı yazın.</p>
+      <p>Tutarı {details.bankName} hesabımıza gönderin ve açıklamaya sipariş numaranızı yazın. Son ödeme günü <b>{formatLongDate(dueDate)}</b>; bu tarihe kadar ödenmeyen sipariş iptal edilir.</p>
       <dl>{rows.map((row) => <div key={row.label}><dt>{row.label}</dt><dd>{row.text}</dd><dd><CopyButton value={row.copy} label={row.label} /></dd></div>)}</dl>
     </section>
   );

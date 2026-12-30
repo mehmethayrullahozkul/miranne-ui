@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react';
 import { Badge } from '../../components/Badge';
+import { TextAreaField } from '../../components/FormField';
 import { Icon } from '../../components/Icon';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { useRuntime } from '../../context/RuntimeContext';
 import { useToast } from '../../context/ToastContext';
 import type { Product, ProductImage } from '../../models';
-import { errorText } from './adminHooks';
+import { errorText, useForm } from './adminHooks';
+import { altTextRules } from './adminRules';
 import { ConfirmDialog } from './adminUi';
 
 export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -62,12 +64,13 @@ export function ProductImages({ product, onChanged }: { product: Product; onChan
               <button type="button" className="icon-button" aria-label={`${index + 1}. görseli öne al`} disabled={busy || index === 0} onClick={() => move(index, -1)}><Icon name="back" size={18} /></button>
               <button type="button" className="icon-button" aria-label={`${index + 1}. görseli arkaya al`} disabled={busy || index === images.length - 1} onClick={() => move(index, 1)}><Icon name="chevron" size={18} /></button>
             </span>
+            <AltTextForm key={image.altText} productId={product.id} image={image} position={index + 1} onChanged={onChanged} />
           </li>
         ))}
       </ul>
       <input ref={input} hidden type="file" multiple accept={IMAGE_TYPES.join(',')} onChange={(event) => { void upload([...(event.target.files ?? [])]); event.target.value = ''; }} />
       <PrimaryButton type="button" variant="secondary" fullWidth={false} disabled={busy} onClick={() => input.current?.click()}>{busy ? 'İşleniyor' : 'Görsel ekle'}</PrimaryButton>
-      <p className="admin-note">JPEG, PNG veya WebP, en fazla 10 MB. Ana görseli silmek için önce başka bir görseli ana görsel yapın.</p>
+      <p className="admin-note">JPEG, PNG veya WebP, en fazla 10 MB. Ana görseli silmek için önce başka bir görseli ana görsel yapın. Görsel açıklamasında ürünün o fotoğrafta nasıl göründüğünü kısaca yazın; ekran okuyucular bunu okur, görsel açılmazsa yerinde görünür.</p>
       {removing && (
         <ConfirmDialog
           request={{ title: 'Görsel silinsin mi?', actionLabel: 'Görseli sil', danger: true, onConfirm: async () => { await admin.deleteProductImage(product.id, removing.id); onChanged(await admin.getProduct(product.id)); showToast('Görsel silindi'); } }}
@@ -75,5 +78,21 @@ export function ProductImages({ product, onChanged }: { product: Product; onChan
         />
       )}
     </>
+  );
+}
+
+function AltTextForm({ productId, image, position, onChanged }: { productId: string; image: ProductImage; position: number; onChanged: (product: Product) => void }) {
+  const { services: { admin } } = useRuntime();
+  const showToast = useToast();
+  const { form, values, field, saving, submit } = useForm({ initial: { altText: image.altText }, rules: altTextRules });
+  const save = submit(async ({ altText }) => {
+    onChanged(await admin.updateImageAltText(productId, image.id, altText.trim()));
+    showToast('Görsel açıklaması kaydedildi');
+  });
+  return (
+    <form className="image-alt" ref={form} noValidate onSubmit={(event) => void save(event)}>
+      <TextAreaField id={`image-alt-${image.id}`} label={`${position}. görselin açıklaması`} rows={2} maxLength={200} {...field('altText')} />
+      {values.altText !== image.altText && <button className="text-link" disabled={saving}>Açıklamayı kaydet</button>}
+    </form>
   );
 }

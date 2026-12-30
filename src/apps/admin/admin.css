@@ -125,6 +125,9 @@
 .admin-images img { width: 100%; aspect-ratio: .82; border-radius: var(--radius-media); background: var(--color-mist); object-fit: cover; }
 .admin-images li > div { display: flex; min-height: var(--tap-size); flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-2); }
 .image-order { display: flex; justify-content: space-between; }
+.image-alt { display: grid; gap: var(--space-1); }
+.image-alt textarea { min-height: 72px; padding: 8px 10px; font-size: var(--text-sm); }
+.image-alt .text-link { justify-self: start; }
 
 /* Kategori ağacı */
 .category-tree, .category-tree ul { margin: 0; padding: 0; list-style: none; }
@@ -178,3 +181,5 @@
 @media (min-width: 1280px) {
   .admin-columns { grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr); align-items: start; gap: var(--space-5); }
 }
+
+.store-qr { border: 1px solid var(--color-line); border-radius: var(--radius-field); }

@@ -5,7 +5,7 @@ import { PrimaryButton } from '../../components/PrimaryButton';
 import { useRuntime } from '../../context/RuntimeContext';
 import { useToast } from '../../context/ToastContext';
 import type { AdminOrder } from '../../models';
-import { formatCurrency } from '../../utils/formatters';
+import { formatCurrency, formatLongDate } from '../../utils/formatters';
 import { errorText, useForm } from './adminHooks';
 import { cargoRules, emailUndelivered } from './adminRules';
 import { ConfirmDialog, Panel, type ConfirmRequest } from './adminUi';
@@ -56,7 +56,9 @@ export function OrderActions({ order, onChanged }: { order: AdminOrder; onChange
           <dl className="admin-totals">
             <div><dt>Beklenen tutar</dt><dd>{formatCurrency(order.totalAmount.amount)}</dd></div>
             <div><dt>Açıklama</dt><dd>{order.orderNumber} <CopyButton value={order.orderNumber} label="Sipariş numarası" /></dd></div>
+            <div><dt>Son ödeme günü</dt><dd>{formatLongDate(order.paymentDueDate)}</dd></div>
           </dl>
+          <p className="admin-note">Onaylanmayan sipariş, son ödeme gününün ertesi günü saat 12.00&apos;de kendiliğinden iptal edilir.</p>
         </>
       )}
       {waitingForEmail && <p className="admin-note">Müşteriye son e-posta gönderilmeden sipariş ilerletilemez. Durumu "Müşteri e-postası" bölümünde görürsünüz.</p>}

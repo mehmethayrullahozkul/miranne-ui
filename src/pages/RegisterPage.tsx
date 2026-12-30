@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react';
+import { DocumentTitle } from '../components/DocumentTitle';
 import { EmailCodeDialog } from '../components/EmailCodeDialog';
 import { isCompleteCode } from '../components/EmailCodeField';
 import { FormField, PhoneField } from '../components/FormField';
 import { PrimaryButton } from '../components/PrimaryButton';
+import { PrivacyNote } from '../components/PrivacyNote';
 import { ROUTES } from '../constants/app';
 import { useRuntime } from '../context/RuntimeContext';
 import { useToast } from '../context/ToastContext';
@@ -58,20 +60,21 @@ export function RegisterPage() {
 
   if (pending) return (
     <main className="auth-page"><section className="auth-card">
-      <h1>{copy.verifyTitle}</h1><p>{copy.registered}</p>
+      <DocumentTitle title={copy.verifyTitle} /><h1>{copy.verifyTitle}</h1><p>{copy.registered}</p>
       <PrimaryButton type="button" onClick={() => setDialogOpen(true)}>{copy.verifyAction}</PrimaryButton>
       {dialogOpen && <EmailCodeDialog title={copy.verifyTitle} hint={copy.verifySubtitle} confirmLabel={copy.verifyAction} email={pending.email} sentAt={pending.sentAt} code={code} error={codeError} submitting={submitting} onCodeChange={(value) => { setCode(value); setCodeError(''); }} onResend={() => void resend(pending.email)} onConfirm={() => void verify(pending.email)} onClose={() => setDialogOpen(false)} />}
     </section></main>
   );
 
   return (
-    <main className="auth-page"><section className="auth-card"><h1>{copy.createAccount}</h1><p>{copy.registerSubtitle}</p>{submitError && <p className="page-error" role="alert">{submitError}</p>}<form onSubmit={submit} noValidate>
+    <main className="auth-page"><section className="auth-card"><h1>{copy.createAccount}</h1><DocumentTitle title={copy.createAccount} /><p>{copy.registerSubtitle}</p>{submitError && <p className="page-error" role="alert">{submitError}</p>}<form onSubmit={submit} noValidate>
       <FormField id="first-name" autoComplete="given-name" label={copy.firstName} value={values.firstName} error={errors.firstName} onChange={(e) => update('firstName', e.target.value)} />
       <FormField id="last-name" autoComplete="family-name" label={copy.lastName} value={values.lastName} error={errors.lastName} onChange={(e) => update('lastName', e.target.value)} />
       <FormField id="register-email" type="email" autoComplete="email" label={copy.email} value={values.email} error={errors.email} onChange={(e) => update('email', e.target.value)} />
       <PhoneField id="register-phone" label={copy.phone} value={values.phone} error={errors.phone} onValueChange={(value) => update('phone', value)} />
       <FormField id="register-password" type="password" autoComplete="new-password" label={copy.password} value={values.password} error={errors.password} onChange={(e) => update('password', e.target.value)} />
       <FormField id="register-password-confirmation" type="password" autoComplete="new-password" label={copy.passwordConfirmation} value={values.passwordConfirmation} error={errors.passwordConfirmation} onChange={(e) => update('passwordConfirmation', e.target.value)} />
+      <PrivacyNote />
       <PrimaryButton disabled={submitting}>{copy.createAccount}</PrimaryButton>
     </form></section></main>
   );

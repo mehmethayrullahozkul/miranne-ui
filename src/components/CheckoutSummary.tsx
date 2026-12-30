@@ -1,16 +1,19 @@
+import type { ReactNode } from 'react';
 import type { CouponState } from '../hooks/useCoupon';
 import { useApp } from '../hooks/useApp';
-import { cartItemKey } from '../utils/cart';
+import { cartItemKey, payableTotal } from '../utils/cart';
 import { formatCurrency } from '../utils/formatters';
 import { shippingCost } from '../utils/shipping';
 import { CouponField } from './CouponField';
 import { OrderTotals } from './OrderTotals';
 import { PrimaryButton } from './PrimaryButton';
 
-/** `onLogin`: hata ancak giriş yapılarak çözülüyorsa verilir; hatanın altında giriş düğmesi gösterilir. */
-interface CheckoutSummaryProps { coupon: CouponState; error: string; submitting: boolean; disabled: boolean; onLogin?: () => void }
+export const CHECKOUT_ERROR_ID = 'checkout-error';
 
-export function CheckoutSummary({ coupon, error, submitting, disabled, onLogin }: CheckoutSummaryProps) {
+/** `children`: sipariş düğmesinin üstünde duran onaylar. `onLogin`: hata ancak giriş yapılarak çözülüyorsa verilir; hatanın altında giriş düğmesi gösterilir. */
+interface CheckoutSummaryProps { coupon: CouponState; error: string; submitting: boolean; disabled: boolean; onLogin?: () => void; children: ReactNode }
+
+export function CheckoutSummary({ coupon, error, submitting, disabled, onLogin, children }: CheckoutSummaryProps) {
   const { data, cartItems, cartTotal } = useApp();
   if (!data) return null;
   const { checkout: copy, cart } = data.content;
@@ -29,9 +32,10 @@ export function CheckoutSummary({ coupon, error, submitting, disabled, onLogin }
         ))}
       </ul>
       <CouponField coupon={coupon} />
-      <OrderTotals subtotal={cartTotal} discount={discount} couponCode={coupon.applied?.code} shippingCost={shipping} total={cartTotal - discount + shipping} />
+      <OrderTotals subtotal={cartTotal} discount={discount} couponCode={coupon.applied?.code} shippingCost={shipping} total={payableTotal(cartTotal, discount, shipping)} />
       <p className="checkout-payment-note">{copy.paymentNote}</p>
-      {error && <p className="page-error" role="alert">{error}</p>}
+      {children}
+      {error && <p className="page-error" role="alert" id={CHECKOUT_ERROR_ID} tabIndex={-1}>{error}</p>}
       {onLogin && <PrimaryButton type="button" variant="secondary" onClick={onLogin}>{copy.loginAction}</PrimaryButton>}
       <PrimaryButton disabled={disabled}>{submitting ? copy.creatingOrder : copy.createOrder}</PrimaryButton>
     </aside>

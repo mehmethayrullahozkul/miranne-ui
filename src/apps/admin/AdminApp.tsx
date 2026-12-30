@@ -12,12 +12,16 @@ import { CouponEditor } from './CouponEditor';
 import { CouponsSection } from './CouponsSection';
 import { DashboardSection } from './DashboardSection';
 import { HomeSection } from './HomeSection';
+import { LegalTextEditor, LegalTextsSection } from './LegalTextsSection';
 import { OrderDetail } from './OrderDetail';
 import { OrdersSection } from './OrdersSection';
 import { ProductEditor } from './ProductEditor';
 import { ProductsSection } from './ProductsSection';
 import { ShippingSection } from './ShippingSection';
 import { SizesSection } from './SizesSection';
+import { StoreInfoSection } from './StoreInfoSection';
+import { ConfirmDialog } from './adminUi';
+import { leaveWithConfirmation, usePendingLeave } from './unsavedChanges';
 import { UsersSection } from './UsersSection';
 import './admin.css';
 
@@ -86,6 +90,7 @@ export default function AdminApp() {
 function AdminShell({ user, onLogout }: { user: User; onLogout: () => void }) {
   const route = useAdminRoute();
   const { section, id } = route;
+  const pending = usePendingLeave();
   const label = ADMIN_SECTIONS.find((item) => item.id === section)?.label;
   useEffect(() => { document.title = `${label} - ${BRAND} yönetim`; }, [label]);
   useEffect(() => { window.scrollTo({ top: 0 }); }, [section, id]);
@@ -102,9 +107,15 @@ function AdminShell({ user, onLogout }: { user: User; onLogout: () => void }) {
         <nav ref={menu} aria-label="Panel">
           {ADMIN_SECTIONS.map((item) => <a key={item.id} href={item.id === section ? adminHref(item.id) : listHref(item.id)} aria-current={item.id === section ? 'page' : undefined}>{item.label}</a>)}
         </nav>
-        <div className="admin-user"><b>{user.firstName} {user.lastName}</b><button type="button" className="text-link" onClick={onLogout}>Çıkış yap</button></div>
+        <div className="admin-user"><b>{user.firstName} {user.lastName}</b><button type="button" className="text-link" onClick={() => leaveWithConfirmation(onLogout)}>Çıkış yap</button></div>
       </aside>
       <main className="admin-main" key={`${section}/${id ?? ''}`}><Section route={route} /></main>
+      {pending.leave && (
+        <ConfirmDialog
+          request={{ title: 'Değişiklikler kaydedilmedi', text: 'Bu sayfadan çıkarsanız yaptığınız değişiklikler kaybolur.', actionLabel: 'Kaydetmeden çık', danger: true, onConfirm: async () => pending.leave?.() }}
+          onClose={pending.cancel}
+        />
+      )}
     </div>
   );
 }
@@ -119,6 +130,8 @@ function Section({ route }: { route: AdminRoute }) {
     case 'sizes': return <SizesSection />;
     case 'home': return <HomeSection />;
     case 'shipping': return <ShippingSection />;
+    case 'store': return <StoreInfoSection />;
+    case 'texts': return id ? <LegalTextEditor id={id} /> : <LegalTextsSection />;
     case 'users': return <UsersSection route={route} />;
     default: return <DashboardSection />;
   }

@@ -1,11 +1,13 @@
 import { createContext, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { LEGAL_PREFIX, PRODUCT_DETAIL_PREFIX, ROUTES } from '../constants/app';
+import { LEGAL_PREFIX, PASSWORD_CHANGED_LOGIN, PRODUCT_DETAIL_PREFIX, ROUTES } from '../constants/app';
 import { content, createMenuItems } from '../content/storefrontContent';
 import type { AppBootstrap, CartItem, Product, ProductCategory, ProductSize, RegisterPayload, User } from '../models';
 import type { MiranneServices } from '../services/contracts';
 import { ApiError } from '../services/httpClient';
 import { cartItemKey } from '../utils/cart';
+import { clearCheckoutDraft } from '../utils/checkoutDraft';
+import { focusPage } from '../utils/pageFocus';
 import { changePage } from '../utils/pageTransition';
 import { isSellable } from '../utils/stock';
 import { useRuntime } from './RuntimeContext';
@@ -15,6 +17,8 @@ const GUEST_CART_KEY = 'miranne.guest-cart';
 interface AppContextValue {
   data: AppBootstrap | null; loading: boolean; error: string | null; route: string; drawerOpen: boolean;
   selectedCategory: ProductCategory; cartItems: CartItem[]; cartCount: number; cartTotal: number; user: User | null;
+  /** Açık sayfada oturum sona erdi; giriş yapılana ya da uyarı kapatılana kadar doğrudur. */
+  sessionExpired: boolean; dismissSessionExpired: () => void;
   navigate: (route: string) => void;
   /** Adresi sayfa değiştirmeden ve yukarı kaydırmadan günceller (filtre, arama). */
   replaceRoute: (route: string) => void;
@@ -27,6 +31,8 @@ interface AppContextValue {
   registerUser: (payload: RegisterPayload) => Promise<void>; requestReset: (email: string) => Promise<void>;
   submitReset: (password: string, token: string) => Promise<void>;
   updateProfile: (payload: Pick<User, 'firstName' | 'lastName' | 'phone'>) => Promise<void>; logout: () => Promise<void>;
+  /** Şifreyi değiştirir, oturumu kapatır ve giriş sayfasını açar. */
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
 }
 
 export const AppContext = createContext<AppContextValue | undefined>(undefined);
@@ -63,6 +69,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [user, setUser] = useState<User | null>(null);
+  const [sessionExpired, setSessionExpired] = useState(false);
 
   const retryBootstrap = useCallback(async () => {
     setLoading(true); setError(null);
@@ -87,6 +94,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [environment.config.brandName, services]);
 
   useEffect(() => { void retryBootstrap(); }, [retryBootstrap]);
+  // Sepet hesapta durur; giriş yapılana kadar misafir sepeti gösterilir.
+  useEffect(() => {
+    if (!user) return;
+    return services.auth.onSessionExpired(() => {
+      setUser(null); setSessionExpired(true); setCartItems([]);
+      void loadGuestCart(services.catalog).then(setCartItems, () => undefined);
+    });
+  }, [services, user]);
+  const dismissSessionExpired = useCallback(() => setSessionExpired(false), []);
   // Her adresin kaydırma konumu saklanır; tarayıcının geri/ileri düğmesiyle dönünce aynı yerden devam edilir.
   const currentRoute = useRef(route);
   const scrollPositions = useRef(new Map<string, number>());
@@ -95,7 +111,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     scrollPositions.current.set(previousRoute, scroller()?.scrollTop ?? 0);
     currentRoute.current = nextRoute;
     // Kaydırma da geçişin içinde yapılır; yeni sayfa doğru konumda belirir.
-    changePage(previousRoute, nextRoute, () => { flushSync(() => { setDrawerOpen(false); setRoute(currentRoute.current); }); scroll(); }, animate);
+    changePage(previousRoute, nextRoute, () => { flushSync(() => { setDrawerOpen(false); setRoute(currentRoute.current); }); scroll(); focusPage(); }, animate);
   }, []);
   useEffect(() => {
     const handler = (event: PopStateEvent) => {
@@ -146,7 +162,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const productIds = [...new Set(cartItems.map((item) => item.product.id))];
     const [shipping, products] = await Promise.all([services.orders.getShippingSettings(), services.catalog.getProductsByIds(productIds)]);
     setData((current) => current && { ...current, shipping });
-    setCartItems((current) => current.map((item) => ({ ...item, product: products.find((product) => product.id === item.product.id) ?? item.product })));
+    setCartItems((current) => current.map((item) => {
+      const product = products.find(({ id }) => id === item.product.id) ?? item.product;
+      return { ...item, product, size: product.sizes.find(({ sizeOptionId }) => sizeOptionId === item.size.sizeOptionId) ?? item.size };
+    }));
   }, [cartItems, services]);
   const loginUser = useCallback(async (returnTo?: string) => {
     const destination = returnTo ?? route;
@@ -155,7 +174,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const completeLogin = useCallback(async () => {
     const profile = await services.auth.completeLoginCallback();
     if (profile.role === 'ADMIN') { await services.auth.logout(); throw new Error(ADMIN_IN_STORE); }
-    setUser(profile);
+    setUser(profile); setSessionExpired(false);
     const guest = await loadGuestCart(services.catalog);
     // Bu arada tükenen ölçüyü backend sepete kabul etmez; giriş bu yüzden yarıda kalmasın.
     const sellable = guest.filter(({ product, size }) => isSellable(product) && size.stockQuantity > 0);
@@ -168,12 +187,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const requestReset = useCallback(async (email: string) => { await services.auth.forgotPassword(email); navigate(ROUTES.RESET_PASSWORD); }, [navigate, services.auth]);
   const submitReset = useCallback(async (password: string, token: string) => { await services.auth.resetPassword(token, password); navigate(ROUTES.RESET_SUCCESS); }, [navigate, services.auth]);
   const updateProfile = useCallback(async (payload: Pick<User, 'firstName' | 'lastName' | 'phone'>) => { setUser(await services.auth.updateProfile(payload)); }, [services.auth]);
-  const logout = useCallback(async () => { await services.auth.logout(); setUser(null); setCartItems([]); navigate(ROUTES.LOGIN); }, [navigate, services.auth]);
+  const logout = useCallback(async () => { await services.auth.logout(); clearCheckoutDraft(); setUser(null); setCartItems([]); navigate(ROUTES.LOGIN); }, [navigate, services.auth]);
+  const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {
+    await services.auth.changePassword(currentPassword, newPassword);
+    // Backend bu cihazdaki dahil bütün oturumları kapatır.
+    await logout();
+    navigate(PASSWORD_CHANGED_LOGIN);
+  }, [logout, navigate, services.auth]);
 
   const cartCount = useMemo(() => cartItems.reduce((sum, item) => sum + item.quantity, 0), [cartItems]);
   // Kuruşa yuvarlanır: 0.1 + 0.2 gibi toplamların fazla basamaklarını backend kabul etmez.
   const cartTotal = useMemo(() => Math.round(cartItems.reduce((sum, item) => sum + item.product.price * item.quantity, 0) * 100) / 100, [cartItems]);
-  const value = useMemo<AppContextValue>(() => ({ data, loading, error, route, drawerOpen, selectedCategory, cartItems, cartCount, cartTotal, user, navigate, replaceRoute, setDrawerOpen, addToCart, updateCartQuantity, clearCart, refreshPrices, retryBootstrap, loginUser, completeLogin, registerUser, requestReset, submitReset, updateProfile, logout }), [data, loading, error, route, drawerOpen, selectedCategory, cartItems, cartCount, cartTotal, user, navigate, replaceRoute, addToCart, updateCartQuantity, clearCart, refreshPrices, retryBootstrap, loginUser, completeLogin, registerUser, requestReset, submitReset, updateProfile, logout]);
+  const value = useMemo<AppContextValue>(() => ({ data, loading, error, route, drawerOpen, selectedCategory, cartItems, cartCount, cartTotal, user, sessionExpired, dismissSessionExpired, navigate, replaceRoute, setDrawerOpen, addToCart, updateCartQuantity, clearCart, refreshPrices, retryBootstrap, loginUser, completeLogin, registerUser, requestReset, submitReset, updateProfile, logout, changePassword }), [data, loading, error, route, drawerOpen, selectedCategory, cartItems, cartCount, cartTotal, user, sessionExpired, dismissSessionExpired, navigate, replaceRoute, addToCart, updateCartQuantity, clearCart, refreshPrices, retryBootstrap, loginUser, completeLogin, registerUser, requestReset, submitReset, updateProfile, logout, changePassword]);
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
 

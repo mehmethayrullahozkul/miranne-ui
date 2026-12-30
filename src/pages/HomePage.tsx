@@ -1,4 +1,5 @@
 import { CategoryString } from '../components/CategoryString';
+import { DocumentTitle } from '../components/DocumentTitle';
 import { EmptyState } from '../components/EmptyState';
 import { Hero } from '../components/Hero';
 import { PrimaryButton } from '../components/PrimaryButton';
@@ -29,6 +30,7 @@ export function HomePage() {
 
   return (
     <main>
+      <DocumentTitle />
       <Hero />
       <CategoryString />
       <section className="content-section">

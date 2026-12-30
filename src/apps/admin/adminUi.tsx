@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { EmptyState } from '../../components/EmptyState';
 import { Icon } from '../../components/Icon';
 import { Pagination } from '../../components/Pagination';
@@ -7,6 +7,7 @@ import { ListSkeleton } from '../../components/Skeleton';
 import type { PageResult } from '../../models';
 import { errorText } from './adminHooks';
 import { listHref, updateParams, type AdminRoute, type AdminSection } from './adminRoute';
+import { leaveWithConfirmation } from './unsavedChanges';
 
 const SEARCH_DELAY_MS = 300;
 
@@ -78,16 +79,24 @@ export function PagedList<T>({ route, result, empty, children }: { route: AdminR
   );
 }
 
-interface AdminDialogProps { title: string; onClose: () => void; children: (close: () => void) => ReactNode }
+/** `asksBeforeClosing`: içindeki formda kaydedilmemiş değişiklik varsa pencere sormadan kapanmaz. */
+interface AdminDialogProps { title: string; asksBeforeClosing?: boolean; onClose: () => void; children: (close: () => void) => ReactNode }
 
 /** Tarayıcının kendi penceresi: odağı içeride tutar, Esc ile kapanır, kapanınca odağı geri verir. */
-export function AdminDialog({ title, onClose, children }: AdminDialogProps) {
+export function AdminDialog({ title, asksBeforeClosing = false, onClose, children }: AdminDialogProps) {
+  const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => { if (!dialog.current?.open) dialog.current?.showModal(); }, []);
+  const close = () => {
+    const closeNow = () => dialog.current?.close();
+    if (asksBeforeClosing) leaveWithConfirmation(closeNow); else closeNow();
+  };
+  // Tarayıcı art arda ikinci Esc'te `cancel` olayını sormadan geçer; tuş bu yüzden ayrıca yakalanır.
+  const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); close(); } };
   return (
-    <dialog className="admin-dialog" ref={dialog} aria-labelledby="admin-dialog-title" onClose={onClose}>
-      <h2 id="admin-dialog-title">{title}</h2>
-      {children(() => dialog.current?.close())}
+    <dialog className="admin-dialog" ref={dialog} aria-labelledby={titleId} onKeyDown={closeOnEscape} onCancel={(event) => { if (event.target === event.currentTarget) { event.preventDefault(); close(); } }} onClose={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <h2 id={titleId}>{title}</h2>
+      {children(close)}
     </dialog>
   );
 }

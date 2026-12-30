@@ -68,6 +68,7 @@ function CouponForm({ coupon, categories, onSaved }: { coupon?: Coupon; categori
       assignmentType: coupon?.assignmentType ?? 'ALL_USERS',
     }),
     rules: couponRules,
+    extra: [active, visible, firstOrder, categoryIds],
     check: (input) => ({
       ...(input.discountType === 'PERCENTAGE' && Number(input.discountValue) > 100 ? { discountValue: 'En fazla 100 girin.' } : {}),
       ...(input.validFrom && input.validUntil && input.validUntil < input.validFrom ? { validUntil: 'Bitiş, başlangıçtan önce olamaz.' } : {}),

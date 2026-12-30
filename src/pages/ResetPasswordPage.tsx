@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { DocumentTitle } from '../components/DocumentTitle';
 import { FormField } from '../components/FormField';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { ROUTES } from '../constants/app';
@@ -28,7 +29,7 @@ export function ResetPasswordPage() {
     finally { setSubmitting(false); }
   };
   return (
-    <main className="auth-page"><section className="auth-card">
+    <main className="auth-page"><section className="auth-card"><DocumentTitle title={copy.resetTitle} />
       <h1>{copy.resetTitle}</h1><p>{copy.resetSubtitle}</p>
       {submitError && <p className="page-error" role="alert">{submitError}</p>}
       <form onSubmit={submit} noValidate>

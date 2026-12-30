@@ -1,3 +1,5 @@
+import type { LegalTextType } from '../constants/app';
+
 export type ProductCategory = string;
 export type UserRole = 'CUSTOMER' | 'ADMIN';
 export type StockStatus = 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK' | 'PRE_ORDER';
@@ -140,6 +142,8 @@ export interface Order {
   giftNote?: string;
   notes?: string;
   statusHistory: StatusChange[];
+  /** Havalenin son günü (`2026-12-12`); ödenmeyen sipariş ertesi gün iptal edilir. */
+  paymentDueDate: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -163,6 +167,8 @@ export interface AdminOrder extends Order {
   nextStatuses: string[];
   /** E-posta takibinden önceki siparişlerde boştur. */
   latestEmail?: OrderEmail;
+  /** Müşterinin sipariş verirken onayladığı metinler; onay zorunlu olmadan önceki siparişlerde sürümler 0'dır. */
+  legalAcceptance: { preInformationVersion: number; distanceSalesVersion: number; acceptedAt: string };
 }
 
 export interface CheckoutPreferences {
@@ -199,7 +205,7 @@ export interface ShippingSettings {
   notice: string;
 }
 
-/** Mağazanın herkese açık iletişim ve şirket bilgileri. */
+/** Mağazanın herkese açık iletişim ve satıcı bilgileri. Doldurulmamış bilgi boş metindir. */
 export interface StoreInfo {
   email: string;
   phone: string;
@@ -208,15 +214,23 @@ export interface StoreInfo {
   address: string;
   taxOffice: string;
   taxNumber: string;
+  etbisUrl: string;
+  etbisQrCodeUrl: string;
 }
 
-export interface LegalDocument {
-  slug: string;
-  title: string;
-  /** ISO tarih: `2026-12-12`. */
-  updatedAt: string;
-  /** Doğruysa sayfada "taslak" uyarısı görünür. */
+export interface AdminStoreInfo extends StoreInfo {
+  /** Yeni siparişlerin bildirildiği adres; boşsa bildirim gönderilmez. */
+  orderNotificationEmail: string;
+}
+
+export interface LegalText {
+  type: LegalTextType;
+  /** Her değişiklikte artar; siparişte müşterinin onayladığı sürüm gönderilir. */
+  version: number;
+  publishedAt: string;
+  /** Metinde köşeli parantezli, doldurulmamış yer varsa doğrudur. */
   draft: boolean;
+  body: string;
   sections: Array<{ heading: string; paragraphs: string[] }>;
 }
 

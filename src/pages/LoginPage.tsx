@@ -1,11 +1,12 @@
 import { useState } from 'react';
+import { DocumentTitle } from '../components/DocumentTitle';
 import { PrimaryButton } from '../components/PrimaryButton';
-import { ROUTES } from '../constants/app';
+import { PASSWORD_CHANGED_LOGIN, ROUTES } from '../constants/app';
 import { useToast } from '../context/ToastContext';
 import { useApp } from '../hooks/useApp';
 
 export function LoginPage() {
-  const { data, loginUser, navigate } = useApp();
+  const { data, route, loginUser, navigate } = useApp();
   const showToast = useToast();
   const [submitting, setSubmitting] = useState(false);
   if (!data) return null;
@@ -16,7 +17,8 @@ export function LoginPage() {
   return (
     <main className="auth-page">
       <section className="auth-card">
-        <h1>{copy.loginTitle}</h1><p>{copy.loginSubtitle}</p>
+        <DocumentTitle title={copy.loginTitle} /><h1>{copy.loginTitle}</h1><p>{copy.loginSubtitle}</p>
+        {route === PASSWORD_CHANGED_LOGIN && <p className="page-notice" role="status">{data.content.profile.passwordChanged}</p>}
         <div className="oauth-login-actions">
           <PrimaryButton disabled={submitting} onClick={() => void submit()}>{copy.loginAction}</PrimaryButton>
           <small>{copy.loginRedirect}</small>

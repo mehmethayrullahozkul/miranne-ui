@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ProductBadges } from '../components/Badge';
+import { DocumentTitle } from '../components/DocumentTitle';
 import { EmptyState } from '../components/EmptyState';
 import { FavoriteButton } from '../components/FavoriteButton';
 import { Icon } from '../components/Icon';
@@ -114,6 +115,7 @@ function ProductPurchase({ product, upToDate }: { product: Product; upToDate: bo
 
   return (
     <section className="detail-copy">
+      <DocumentTitle title={product.name} />
       <ProductBadges product={product} className="detail-badges" />
       <div className="detail-heading"><h1>{product.name}</h1><FavoriteButton product={product} className="outlined" /></div>
       {price}

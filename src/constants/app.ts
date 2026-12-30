@@ -22,6 +22,8 @@ export const ROUTES = {
   CHECKOUT: '/checkout',
   CONTACT: '/contact',
 } as const;
+/** Şifre değişince bütün oturumlar kapanır; giriş sayfası nedenini yazar. */
+export const PASSWORD_CHANGED_LOGIN = `${ROUTES.LOGIN}?password=changed`;
 
 export const APP_CONFIG = {
   toastDurationMs: 5000,
@@ -40,8 +42,12 @@ export const VERIFICATION_CODE_RESEND_TOO_SOON = 1007;
 
 /** Doğrulama kodu hatalı, süresi dolmuş ya da kullanılmış (backend'deki ErrorResponse kodu). */
 export const INVALID_VERIFICATION_CODE = 1006;
-/** Yasal metinlerde güncel kargo ücreti yazısının geleceği yer. */
-export const SHIPPING_TEXT_PLACEHOLDER = '{kargoUcreti}';
+/** Sepetteki fiyatlar ya da indirim değişti; gönderilen toplam güncel değil (backend'deki ErrorResponse kodu). */
+export const ORDER_TOTAL_CHANGED = 1038;
+/** Onaylanan yasal metinlerin yeni sürümü yayımlandı (backend'deki ErrorResponse kodu). */
+export const LEGAL_TEXTS_CHANGED = 1039;
+/** Stok, yönetici düzenlerken değişti (backend'deki ErrorResponse kodu). */
+export const STOCK_CHANGED = 1086;
 
 /** Ana sayfada gösterilen öne çıkan ürün sayısı. */
 export const FEATURED_LIMIT = 8;
@@ -52,11 +58,21 @@ export const MAX_KEYWORD_LENGTH = 100;
 export const PRODUCT_DETAIL_PREFIX = '/product/';
 export const LEGAL_PREFIX = '/legal/';
 
+/** Anahtarlar backend'deki LegalTextType değerleridir. */
 export const LEGAL_SLUGS = {
+  PRE_INFORMATION: 'on-bilgilendirme-formu',
   RETURNS: 'teslimat-ve-iade',
   DISTANCE_SALES: 'mesafeli-satis-sozlesmesi',
   PRIVACY: 'kvkk',
 } as const;
+export type LegalTextType = keyof typeof LEGAL_SLUGS;
+
+export const LEGAL_TITLES: Record<LegalTextType, string> = {
+  PRE_INFORMATION: 'Ön bilgilendirme formu',
+  DISTANCE_SALES: 'Mesafeli satış sözleşmesi',
+  RETURNS: 'Teslimat ve iade',
+  PRIVACY: 'KVKK aydınlatma metni',
+};
 
 export const ORDER_STATUS = {
   PENDING_APPROVAL: 'PENDING_APPROVAL',

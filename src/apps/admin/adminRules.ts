@@ -1,6 +1,6 @@
 import { ORDER_STATUS_LABELS } from '../../constants/app';
 import type { Category, Coupon, OrderEmail } from '../../models';
-import { optionalText, requiredText, type Rule } from '../../utils/validation';
+import { email, optionalText, requiredText, type Rule } from '../../utils/validation';
 
 /** Sayı alanı. Boş bırakılabilirse `required` verilmez. */
 const number = ({ min, max, required = false, whole = false }: { min: number; max?: number; required?: boolean; whole?: boolean }): Rule => (value) => {
@@ -24,6 +24,16 @@ export const couponRules = {
 export const shippingRules = { fee: number({ min: 0, max: 100000, required: true }), freeThreshold: number({ min: 0.01, max: 100000 }), notice: optionalText(200) };
 const link: Rule = (value) => requiredText(500)(value) ?? (/^https?:\/\/\S+$/.test(value.trim()) ? undefined : 'Bağlantı http:// veya https:// ile başlamalı.');
 export const cargoRules = { cargoCompany: requiredText(100), trackingLink: link };
+
+const whenFilled = (rule: Rule): Rule => (value) => (value.trim() ? rule(value) : undefined);
+const matching = (pattern: RegExp, message: string): Rule => (value) => (pattern.test(value.trim()) ? undefined : message);
+export const storeInfoRules = {
+  email: whenFilled(email), orderNotificationEmail: whenFilled(email), phone: whenFilled(matching(/^[0-9+() ]{10,20}$/, 'Telefonu 0 (555) 123 45 67 gibi yazın.')),
+  workingHours: optionalText(200), legalName: optionalText(200), address: optionalText(500), taxOffice: optionalText(100), taxNumber: optionalText(20),
+  etbisUrl: whenFilled(matching(/^https:\/\/[^\s"'<>]+$/, 'Bağlantı https:// ile başlamalı.')),
+};
+export const altTextRules = { altText: requiredText(200) };
+export const legalTextRules = { body: requiredText(50000) };
 
 type Tone = 'low' | 'primary' | 'success' | undefined;
 export const ORDER_STATUS_TONES: Record<string, Tone> = { PENDING_APPROVAL: 'low', APPROVED: 'primary', PREPARING: 'primary', SHIPPED: 'primary', DELIVERED: 'success', REFUND_REQUESTED: 'low' };

@@ -9,6 +9,16 @@
 .checkout-items img { width: 56px; height: 64px; border-radius: var(--radius-field); object-fit: cover; background: var(--color-mist); }
 .checkout-items small { display: block; color: var(--color-muted); font-size: var(--text-sm); }
 .checkout-payment-note { margin: var(--space-3) 0 var(--space-4); color: var(--color-muted); font-size: var(--text-sm); }
+.legal-consent { display: grid; gap: var(--space-3); margin: 0 0 var(--space-4); }
+.legal-consent > p { margin: 0; }
+.legal-consent details { border: 1px solid var(--color-line-strong); border-radius: var(--radius-field); }
+.legal-consent summary { min-height: var(--tap-size); padding: 12px var(--space-3); font-weight: 600; cursor: pointer; }
+.legal-consent-text { max-height: 280px; overflow-y: auto; padding: var(--space-3); border-top: 1px solid var(--color-line); font-size: var(--text-sm); }
+.legal-consent-text .info-draft { margin-bottom: var(--space-3); }
+.legal-consent-text h4 { margin: var(--space-3) 0 var(--space-1); }
+.legal-consent-text p { margin: 0 0 var(--space-2); line-height: 1.5; }
+.legal-consent .checkbox-field { align-items: flex-start; font-size: var(--text-sm); }
+.legal-consent .checkbox-field input { flex: none; }
 .address-options { display: grid; gap: var(--space-3); }
 .address-options label { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--color-line-strong); border-radius: var(--radius-field); cursor: pointer; }
 .address-options label.selected { border-color: var(--color-primary); background: var(--color-primary-soft); box-shadow: inset 0 0 0 1px var(--color-primary); }
@@ -16,7 +26,8 @@
 .address-options span { color: var(--color-muted); }
 .address-options b { display: block; color: var(--color-text); }
 .checkout-preferences .account-form { grid-template-columns: 1fr; }
-.checkout-no-address p { color: var(--color-muted); }
+.checkout-no-address { margin: 0; color: var(--color-muted); }
+.checkout-add-address { margin-top: var(--space-4); }
 
 .bank-transfer-card { margin: var(--space-5) 0; padding: var(--space-4) var(--space-5); border-radius: var(--radius-card); background: var(--color-mist); text-align: left; }
 .bank-transfer-card h2 { margin: 0 0 var(--space-2); font-size: var(--text-lg); }
@@ -33,6 +44,7 @@
 .bank-transfer-card p { margin: 0; color: var(--color-muted); }
 
 .checkout-success-card { max-width: 600px; margin: 0 auto; text-align: center; }
+.checkout-success-card h1:focus { outline: none; }
 .checkout-success-card > p { color: var(--color-muted); }
 .success-check { display: grid; width: 64px; height: 64px; margin: 0 auto var(--space-4); place-items: center; border-radius: 50%; background: var(--color-success-soft); color: var(--color-success); }
 .checkout-success-actions { display: grid; gap: var(--space-3); }

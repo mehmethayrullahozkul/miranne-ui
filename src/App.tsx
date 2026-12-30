@@ -1,12 +1,15 @@
 import { AppFooter } from './components/AppFooter';
 import { AppHeader } from './components/AppHeader';
 import { ErrorView, LoadingView } from './components/AsyncState';
+import { SessionNotice } from './components/SessionNotice';
 import { SideMenu } from './components/SideMenu';
 import { getLegalSlugFromRoute, getProductIdFromRoute } from './context/AppContext';
 import { ROUTES } from './constants/app';
 import { FavoritesProvider } from './context/FavoritesContext';
 import { ToastProvider } from './context/ToastContext';
 import { useApp } from './hooks/useApp';
+import { content } from './content/storefrontContent';
+import { focusPage } from './utils/pageFocus';
 import { isOAuthCallback } from './services/authSession';
 import { CartPage } from './pages/CartPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
@@ -69,14 +72,16 @@ function RouteView() {
 }
 
 export default function App() {
-  const { loading, error } = useApp();
+  const { loading, error, drawerOpen } = useApp();
 
   return (
     <ToastProvider>
       <FavoritesProvider>
         <div className="app-shell">
-          <div className="app-scroll">
+          <div className="app-scroll" inert={drawerOpen}>
+            {!loading && !error && <button type="button" className="skip-link" onClick={focusPage}>{content.common.skipToContent}</button>}
             {!loading && !error && <AppHeader />}
+            <SessionNotice />
             {loading ? <LoadingView /> : error ? <ErrorView /> : <RouteView />}
             {!loading && !error && <AppFooter />}
           </div>

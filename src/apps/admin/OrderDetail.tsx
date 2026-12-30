@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from 'react';
 import { Badge } from '../../components/Badge';
 import { CopyButton } from '../../components/CopyButton';
 import { OrderProgress } from '../../components/OrderProgress';
-import { orderStatusLabel } from '../../constants/app';
+import { LEGAL_TITLES, orderStatusLabel } from '../../constants/app';
 import { useRuntime } from '../../context/RuntimeContext';
 import type { Address, AdminOrder } from '../../models';
 import { formatCurrency, formatDateTime } from '../../utils/formatters';
@@ -82,7 +82,7 @@ function AddressPanel({ title, address }: { title: string; address: Address }) {
 }
 
 function CustomerPanels({ order }: { order: AdminOrder }) {
-  const { shippingAddress, billingAddress, giftWrapping, giftNote, notes } = order;
+  const { shippingAddress, billingAddress, giftWrapping, giftNote, notes, legalAcceptance } = order;
   const sameAddress = !billingAddress.fullName || addressLines(billingAddress).join() === addressLines(shippingAddress).join();
   return (
     <>
@@ -98,6 +98,15 @@ function CustomerPanels({ order }: { order: AdminOrder }) {
       <AddressPanel title="Teslimat adresi" address={shippingAddress} />
       <Panel title="Müşteri"><Customer order={order} /></Panel>
       {!sameAddress && <AddressPanel title="Fatura adresi" address={billingAddress} />}
+      {legalAcceptance.preInformationVersion > 0 && (
+        <Panel title="Onaylanan metinler">
+          <dl className="admin-facts">
+            <Fact label={LEGAL_TITLES.PRE_INFORMATION}>Sürüm {legalAcceptance.preInformationVersion}</Fact>
+            <Fact label={LEGAL_TITLES.DISTANCE_SALES}>Sürüm {legalAcceptance.distanceSalesVersion}</Fact>
+            <Fact label="Onay zamanı">{formatDateTime(legalAcceptance.acceptedAt)}</Fact>
+          </dl>
+        </Panel>
+      )}
     </>
   );
 }

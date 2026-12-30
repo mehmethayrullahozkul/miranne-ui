@@ -74,6 +74,7 @@ function ProductForm({ product, categories, sizeGroups, onSaved }: { product?: P
       price: product ? String(product.originalPrice ?? product.price) : '', discountPercentage: String(product?.discountPercentage ?? ''), sizes: '', image: '',
     }),
     rules: productRules,
+    extra: [active, featured, sizes, image?.name],
     check: () => {
       if (product) return {};
       const imageProblem = image ? imageError(image) : 'Ürün görseli seçin.'; const sizesProblem = sizeStockError(sizes);

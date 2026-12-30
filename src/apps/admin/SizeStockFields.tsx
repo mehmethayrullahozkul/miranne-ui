@@ -12,6 +12,8 @@ export const sizeStockOf = (product?: Product): SizeStock => ({
   stock: Object.fromEntries((product?.sizes ?? []).map((size) => [size.sizeOptionId, String(size.stockQuantity)])),
 });
 
+export const stockBySizeOf = (product: Product): Record<string, number> => Object.fromEntries(product.sizes.map((size) => [size.sizeOptionId, size.stockQuantity]));
+
 const filled = ({ stock }: SizeStock) => Object.entries(stock).filter(([, quantity]) => quantity.trim());
 
 export function sizeStockError(value: SizeStock): string | undefined {

@@ -1,12 +1,11 @@
 import type { RuntimeEnvironment } from '../config/runtimeConfig';
 import fallbackProductImage from '../../images/gorsel_2.png';
-import type { Address, AdminOrder, BankTransferDetails, Cart, Category, Coupon, CouponAssignment, CustomerCoupon, DashboardStats, Money, Order, PageResult, Product, ProductSize, ShippingSettings, SizeGroup, User } from '../models';
+import type { Address, AdminOrder, AdminStoreInfo, BankTransferDetails, Cart, Category, Coupon, CouponAssignment, CustomerCoupon, DashboardStats, LegalText, Money, Order, PageResult, Product, ProductSize, ShippingSettings, SizeGroup, StoreInfo, User } from '../models';
 import { authSession, createPkceChallenge, randomUrlSafe } from './authSession';
-import type { CategoryInput, CouponInput, MiranneServices, ProductInput } from './contracts';
+import type { CategoryInput, CouponInput, MiranneServices, ProductInput, StoreInfoInput } from './contracts';
 import { ApiError, HttpClient } from './httpClient';
 import { requestHumanToken } from './humanCheck';
 import { shrinkImage } from '../utils/imageUpload';
-import { mockLegalDocuments, mockStoreInfo } from '../content/storeInfo.mock';
 
 interface MoneyDto { amount?: number; currency?: string }
 interface ImageDto { id?: string; url?: string; altText?: string; displayOrder?: number; isPrimary?: boolean }
@@ -77,6 +76,14 @@ async function categoryRequest({ image, ...data }: CategoryInput): Promise<FormD
   return body;
 }
 
+/** QR kodu küçültülmez: yeniden sıkıştırma kenarlarını bozup okunmaz hâle getirebilir. */
+function storeInfoRequest({ etbisQrCode, ...data }: StoreInfoInput): FormData {
+  const body = new FormData();
+  body.append('data', new Blob([JSON.stringify(data)], { type: 'application/json' }));
+  if (etbisQrCode) body.append('etbisQrCode', etbisQrCode);
+  return body;
+}
+
 function couponRequest(input: CouponInput) {
   const { discountType, discountValue, maxDiscountAmount, maxUsage, maxUsagePerUser, ...rest } = input;
   return {
@@ -106,12 +113,12 @@ function mapOrder(dto: Record<string, unknown>): Order {
     couponCode: dto.couponCode ? String(dto.couponCode) : undefined, cargoTrackingLink: dto.cargoTrackingLink ? String(dto.cargoTrackingLink) : undefined,
     cargoCompany: dto.cargoCompany ? String(dto.cargoCompany) : undefined, giftWrapping: Boolean(dto.giftWrapping), giftNote: dto.giftNote ? String(dto.giftNote) : undefined, notes: dto.notes ? String(dto.notes) : undefined,
     statusHistory: ((dto.statusHistory ?? []) as Array<Record<string, unknown>>).map((item) => ({ fromStatus: item.fromStatus ? String(item.fromStatus) : undefined, toStatus: String(item.toStatus ?? ''), changedAt: String(item.changedAt ?? ''), note: item.note ? String(item.note) : undefined })),
-    createdAt: String(dto.createdAt ?? ''), updatedAt: String(dto.updatedAt ?? ''),
+    paymentDueDate: String(dto.paymentDueDate ?? ''), createdAt: String(dto.createdAt ?? ''), updatedAt: String(dto.updatedAt ?? ''),
   };
 }
 
 function mapAdminOrder(dto: Record<string, unknown>): AdminOrder {
-  return { ...mapOrder(dto), guest: (dto.guest ?? undefined) as AdminOrder['guest'], nextStatuses: (dto.nextStatuses ?? []) as string[], latestEmail: (dto.latestEmail ?? undefined) as AdminOrder['latestEmail'] };
+  return { ...mapOrder(dto), guest: (dto.guest ?? undefined) as AdminOrder['guest'], nextStatuses: (dto.nextStatuses ?? []) as string[], latestEmail: (dto.latestEmail ?? undefined) as AdminOrder['latestEmail'], legalAcceptance: dto.legalAcceptance as AdminOrder['legalAcceptance'] };
 }
 
 function queryString(params: object): string {
@@ -269,14 +276,9 @@ export function createHttpServices(environment: RuntimeEnvironment): MiranneServ
       getBankTransfer: async () => client.request<BankTransferDetails>('/api/v1/orders/bank-transfer', { authenticated: false }),
       getShippingSettings: async () => mapShippingSettings(await readPublic<ShippingSettingsDto>(SHIPPING_PATH)),
     },
-    // TODO: Örnek veri. Backend hazır olunca GET /api/v1/store/info ve GET /api/v1/store/legal/{slug} çağrılacak.
     store: {
-      getInfo: async () => mockStoreInfo,
-      getLegalDocument: async (slug) => {
-        const document = mockLegalDocuments.find((item) => item.slug === slug);
-        if (!document) throw new ApiError('Aradığınız metin bulunamadı.', 404);
-        return document;
-      },
+      getInfo: async () => client.request<StoreInfo>('/api/v1/store/info', { authenticated: false }),
+      getLegalText: async (type) => client.request<LegalText>(`/api/v1/store/legal-texts/${type}`, { authenticated: false }),
     },
     coupons: {
       list: async () => (await client.request<CustomerCouponDto[]>('/api/v1/coupons')).map((dto) => ({ ...dto, ...mapDiscount(dto) })),
@@ -299,10 +301,11 @@ export function createHttpServices(environment: RuntimeEnvironment): MiranneServ
       updateProduct: async (id, input) => mapProduct(await client.request<ProductDto>(`/api/v1/admin/products/${id}`, { method: 'PUT', body: json(input) })),
       deleteProduct: async (id) => { await client.request(`/api/v1/admin/products/${id}`, { method: 'DELETE' }); },
       setProductFeatured: async (id, featured) => { await client.request(`/api/v1/admin/products/${id}/featured`, { method: 'PATCH', body: json({ featured }) }); },
-      updateStock: async (id, sizes, status) => { await client.request(`/api/v1/admin/products/${id}/stock`, { method: 'PATCH', body: json({ ...sizes, status }) }); return services.admin.getProduct(id); },
+      updateStock: async (id, sizes, expectedStockBySize, status) => { await client.request(`/api/v1/admin/products/${id}/stock`, { method: 'PATCH', body: json({ ...sizes, expectedStockBySize, status }) }); return services.admin.getProduct(id); },
       uploadProductImage: async (id, file, altText) => { const body = new FormData(); body.append('file', await shrinkImage(file)); await client.request(`/api/v1/admin/products/${id}/images${queryString({ altText })}`, { method: 'POST', body }); return services.admin.getProduct(id); },
       deleteProductImage: async (id, imageId) => { await client.request(`/api/v1/admin/products/${id}/images/${imageId}`, { method: 'DELETE' }); },
       setPrimaryImage: async (id, imageId) => { await client.request(`/api/v1/admin/products/${id}/images/${imageId}/primary`, { method: 'PATCH' }); return services.admin.getProduct(id); },
+      updateImageAltText: async (id, imageId, altText) => { await client.request(`/api/v1/admin/products/${id}/images/${imageId}/alt-text`, { method: 'PATCH', body: json({ altText }) }); return services.admin.getProduct(id); },
       reorderImages: async (id, imageIds) => { await client.request(`/api/v1/admin/products/${id}/images/reorder`, { method: 'PUT', body: json({ imageIds }) }); return services.admin.getProduct(id); },
       getSizeGroups: async () => client.request<SizeGroup[]>('/api/v1/admin/size-groups'),
       createSizeGroup: async (input) => client.request('/api/v1/admin/size-groups', { method: 'POST', body: json(input) }),
@@ -323,6 +326,9 @@ export function createHttpServices(environment: RuntimeEnvironment): MiranneServ
       retryOrderEmail: async (id) => { await client.request(`/api/v1/admin/orders/${id}/email/retry`, { method: 'POST' }); return services.admin.getOrder(id); },
       confirmOrderEmail: async (id, note) => { await client.request(`/api/v1/admin/orders/${id}/email/confirmation`, { method: 'POST', body: json({ note }) }); return services.admin.getOrder(id); },
       updateShippingSettings: async ({ fee, freeThreshold, notice }) => mapShippingSettings(await client.request<ShippingSettingsDto>('/api/v1/admin/shipping-settings', { method: 'PUT', body: json({ fee, freeShippingThreshold: freeThreshold, notice }) })),
+      getStoreInfo: async () => client.request<AdminStoreInfo>('/api/v1/admin/store/info'),
+      updateStoreInfo: async (input) => client.request<AdminStoreInfo>('/api/v1/admin/store/info', { method: 'PUT', body: storeInfoRequest(input) }),
+      updateLegalText: async (type, body) => client.request<LegalText>(`/api/v1/admin/store/legal-texts/${type}`, { method: 'PUT', body: json({ body }) }),
       searchCoupons: async (query = {}) => mapPage(await client.request<PageDto<CouponDto>>(`/api/v1/admin/coupons${queryString(query)}`), mapCoupon),
       getCoupon: async (id) => mapCoupon(await client.request<CouponDto>(`/api/v1/admin/coupons/${id}`)),
       createCoupon: async (input: CouponInput) => mapCoupon(await client.request<CouponDto>('/api/v1/admin/coupons', { method: 'POST', body: json(couponRequest(input)) })),
