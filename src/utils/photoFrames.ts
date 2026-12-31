@@ -12,8 +12,8 @@ const TABLET = '(min-width: 768px)';
 export const PHOTO_FRAMES = {
   /** styles/catalog.css `.product-grid`: 2, 3 ya da 4 sütun. */
   card: { ratio: 0.82, widths: [['292px', WIDE], ['25vw - 34px', '(min-width: 1000px)'], ['33.3vw - 37px', TABLET], ['50vw - 28px']] },
-  /** styles/product.css `.product-detail` içindeki sol sütun; telefonda ekranın tamamı. */
-  gallery: { ratio: 1, widths: [['646px', WIDE], ['52vw - 35px', TABLET], ['100vw']] },
+  /** styles/product.css `.product-detail` içindeki sol sütun; telefonda kartın genişliği (orada karedir). */
+  gallery: { ratio: 0.8, widths: [['526px', WIDE], ['46vw - 74px', TABLET], ['100vw - 64px']] },
   galleryThumb: { ratio: 1, widths: [['70px', TABLET], ['54px']] },
   /** styles/home.css `--charm`; 5 piksellik kenarlıkları çıkarılmıştır. */
   categoryCharm: { ratio: 1, widths: [['clamp(96px, 15vw, 190px) - 10px']] },
