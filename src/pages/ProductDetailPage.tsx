@@ -136,8 +136,8 @@ function ProductPurchase({ product, upToDate }: { product: Product; upToDate: bo
         {[...preparation, shippingText(data.shipping), footer.payment, footer.gift].map((fact) => <li key={fact}><Icon name="check" size={18} />{fact}</li>)}
       </ul>
       {product.description && <><h2>{copy.description}</h2><p>{product.description}</p></>}
-      {product.material && <details className="detail-more"><summary><h2>{copy.material}</h2><Icon name="chevron" size={18} /></summary><p>{product.material}</p></details>}
-      {product.careInstructions && <details className="detail-more"><summary><h2>{copy.care}</h2><Icon name="chevron" size={18} /></summary><p className="detail-care">{product.careInstructions}</p></details>}
+      {product.material && <><h2>{copy.material}</h2><p>{product.material}</p></>}
+      {product.careInstructions && <><h2>{copy.care}</h2><p className="detail-care">{product.careInstructions}</p></>}
       <p className="detail-meta">{product.sku && <span>{copy.sku}: {product.sku}</span>}<Link className="text-link" to={`${LEGAL_PREFIX}${LEGAL_SLUGS.RETURNS}`}>{LEGAL_TITLES.RETURNS}</Link></p>
       {canAdd && !actionsVisible && <div className="buy-bar">{price}<PrimaryButton fullWidth={false} disabled={!upToDate || adding} onClick={() => void add()}>{copy.addToCart}</PrimaryButton></div>}
     </section>
