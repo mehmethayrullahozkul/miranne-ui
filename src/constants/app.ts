@@ -30,6 +30,8 @@ export const AUTH_ROUTES: string[] = [ROUTES.LOGIN, ROUTES.REGISTER, ROUTES.FORG
 
 export const APP_CONFIG = {
   toastDurationMs: 5000,
+  /** Sepete ekleme düğmesinde "Sepete Eklendi" yazısının kalma süresi. */
+  addedLabelDurationMs: 2000,
   /** Düğmeli bildirim, düğmesine klavyeyle de yetişilebilsin diye daha uzun durur. */
   actionToastDurationMs: 15000,
 } as const;

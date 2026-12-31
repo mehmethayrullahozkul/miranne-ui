@@ -37,8 +37,18 @@
 .size-options label:has(:disabled) { border-color: var(--color-line); background: var(--color-mist); color: var(--color-muted); cursor: not-allowed; }
 .size-options label:has(:disabled) b { text-decoration: line-through; }
 .size-picker .field-error { margin: var(--space-2) 0 0; }
-.detail-actions { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-5) 0 var(--space-3); }
-.detail-actions .primary-button { min-width: 0; flex: 1; }
+.detail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: var(--space-5) 0 var(--space-3); }
+.detail-actions .primary-button { flex: 1 1 160px; }
+/* Eklenirken soluk düğme görünmez; eklenince yeşile döner, onay işareti belirir. */
+.add-button[aria-busy="true"] { border-color: var(--color-primary); background: var(--color-primary); color: #fff; }
+.add-button:is(.added, .added:hover) { border-color: var(--color-success); background: var(--color-success); color: #fff; animation: added-pop .35s ease-out; }
+.add-label { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); }
+.add-button { padding: 0 var(--space-3); }
+.added .add-label { white-space: nowrap; animation: added-label .3s ease-out; }
+.added svg { flex: none; stroke-width: 2.6; stroke-dasharray: 24; animation: added-check .4s .12s ease-out backwards; }
+@keyframes added-pop { 40% { transform: scale(1.04); } }
+@keyframes added-label { from { opacity: 0; transform: translateY(10px); } }
+@keyframes added-check { from { stroke-dashoffset: 24; } }
 .detail-actions .quantity-control { flex: none; }
 .detail-copy .detail-in-cart { margin: 0; color: var(--color-text); font-size: var(--text-sm); }
 .detail-facts { display: grid; gap: var(--space-2); margin: var(--space-5) 0; padding: var(--space-4) 0; border-top: 1px solid var(--color-line); border-bottom: 1px solid var(--color-line); list-style: none; }
@@ -72,6 +82,7 @@
 
 /* Telefonda altta sabit satın alma çubuğu */
 .buy-bar { position: fixed; z-index: 40; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-3) 20px calc(var(--space-3) + env(safe-area-inset-bottom)); border-top: 1px solid var(--color-line); background: var(--color-surface); }
+.buy-bar .primary-button { min-width: 176px; }
 .buy-bar strong { font-size: var(--text-lg); }
 
 @media (max-width: 767px) {

@@ -11,7 +11,7 @@ import { ProductGrid } from '../components/ProductGrid';
 import { ProductReviews } from '../components/ProductReviews';
 import { QuantityControl } from '../components/QuantityControl';
 import { SizePicker } from '../components/SizePicker';
-import { LEGAL_PREFIX, LEGAL_SLUGS, LEGAL_TITLES, ROUTES } from '../constants/app';
+import { APP_CONFIG, LEGAL_PREFIX, LEGAL_SLUGS, LEGAL_TITLES, ROUTES } from '../constants/app';
 import { useRuntime } from '../context/RuntimeContext';
 import { useToast } from '../context/ToastContext';
 import { useApp } from '../hooks/useApp';
@@ -70,7 +70,7 @@ export function ProductDetailPage({ slug }: { slug: string }) {
 }
 
 function ProductPurchase({ product, upToDate }: { product: Product; upToDate: boolean }) {
-  const { data, cartItems, addToCart } = useApp();
+  const { data, cartItems, addToCart, navigate } = useApp();
   const showToast = useToast();
   const actions = useRef<HTMLDivElement>(null);
   const sizePicker = useRef<HTMLDivElement>(null);
@@ -78,7 +78,15 @@ function ProductPurchase({ product, upToDate }: { product: Product; upToDate: bo
   const [sizeError, setSizeError] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [adding, setAdding] = useState(false);
+  /** Son eklemenin anı; düğmede kısa süre "Sepete Eklendi" yazar. */
+  const [addedAt, setAddedAt] = useState(0);
   const [actionsVisible, setActionsVisible] = useState(true);
+
+  useEffect(() => {
+    if (!addedAt) return;
+    const timer = window.setTimeout(() => setAddedAt(0), APP_CONFIG.addedLabelDurationMs);
+    return () => window.clearTimeout(timer);
+  }, [addedAt]);
 
   // Asıl düğme ekrandan çıkınca telefonda altta sabit satın alma çubuğu görünür.
   useEffect(() => {
@@ -99,22 +107,36 @@ function ProductPurchase({ product, upToDate }: { product: Product; upToDate: bo
   const sellable = isSellable(product);
   const canAdd = sellable && available > 0;
   const selected = Math.min(quantity, Math.max(1, available));
+  const askForSize = () => {
+    setSizeError(copy.chooseSize);
+    sizePicker.current?.scrollIntoView({ behavior: scrollMotion(), block: 'center' });
+    sizePicker.current?.querySelector<HTMLInputElement>('input:enabled')?.focus({ preventScroll: true });
+  };
   const add = async () => {
-    if (!size) {
-      setSizeError(copy.chooseSize);
-      sizePicker.current?.scrollIntoView({ behavior: scrollMotion(), block: 'center' });
-      sizePicker.current?.querySelector<HTMLInputElement>('input:enabled')?.focus({ preventScroll: true });
-      return;
-    }
+    if (!size) return askForSize();
     setAdding(true);
     try {
       await addToCart(product, size, selected);
       setQuantity(1);
+      setAddedAt(Date.now());
       showToast(selected > 1 ? `${selected} ${copy.addedManyToCart}` : copy.addedToCart, { actionLabel: copy.goToCart, actionRoute: ROUTES.CART });
     } catch (caught) { showToast(caught instanceof Error ? caught.message : copy.addError, { tone: 'error' }); }
     finally { setAdding(false); }
   };
+  /** Ödemeye geçer. Bu ölçü zaten sepetteyse yalnızca eksik kalan adet eklenir; aynı ürün iki kez alınmaz. */
+  const buyNow = async () => {
+    if (!size) return askForSize();
+    setAdding(true);
+    try {
+      const missing = selected - sizeInCart;
+      if (missing > 0) await addToCart(product, size, missing);
+      navigate(ROUTES.CHECKOUT);
+    } catch (caught) { showToast(caught instanceof Error ? caught.message : copy.addError, { tone: 'error' }); setAdding(false); }
+  };
   const buttonLabel = canAdd ? copy.addToCart : sellable ? copy.allInCart : !product.active || product.stockStatus === 'PRE_ORDER' ? copy.notOnSale : copy.outOfStock;
+  const added = addedAt > 0;
+  const addClass = `add-button ${added ? 'added' : ''}`;
+  const addLabel = <span className="add-label" key={addedAt}>{added ? <><Icon name="check" size={20} />{copy.addedLabel}</> : buttonLabel}</span>;
   const preparation = product.preparationDays > 0 ? [`${copy.preparationBefore} ${product.preparationDays} ${copy.preparationAfter}`] : [];
   const price = <div className="detail-price"><strong>{formatCurrency(product.price)}</strong>{product.originalPrice && <del>{formatCurrency(product.originalPrice)}</del>}</div>;
 
@@ -129,7 +151,8 @@ function ProductPurchase({ product, upToDate }: { product: Product; upToDate: bo
       </div>
       <div className="detail-actions" ref={actions}>
         {canAdd && <QuantityControl value={selected} max={available} label={cart.quantityLabel} decreaseLabel={cart.decrease} increaseLabel={cart.increase} onChange={setQuantity} />}
-        <PrimaryButton disabled={!canAdd || !upToDate || adding} onClick={() => void add()}>{buttonLabel}</PrimaryButton>
+        <PrimaryButton className={addClass} aria-busy={adding} disabled={!canAdd || !upToDate || adding} onClick={() => void add()}>{addLabel}</PrimaryButton>
+        {sellable && <PrimaryButton variant="secondary" disabled={!upToDate || adding} onClick={() => void buyNow()}>{copy.buyNow}</PrimaryButton>}
       </div>
       {inCartCount > 0 && <p className="detail-in-cart">{copy.inCart} {inCartCount} {cart.quantity}. <Link className="text-link" to={ROUTES.CART}>{copy.goToCart}</Link></p>}
       <ul className="detail-facts">
@@ -139,7 +162,7 @@ function ProductPurchase({ product, upToDate }: { product: Product; upToDate: bo
       {product.material && <><h2>{copy.material}</h2><p>{product.material}</p></>}
       {product.careInstructions && <><h2>{copy.care}</h2><p className="detail-care">{product.careInstructions}</p></>}
       <p className="detail-meta">{product.sku && <span>{copy.sku}: {product.sku}</span>}<Link className="text-link" to={`${LEGAL_PREFIX}${LEGAL_SLUGS.RETURNS}`}>{LEGAL_TITLES.RETURNS}</Link></p>
-      {canAdd && !actionsVisible && <div className="buy-bar">{price}<PrimaryButton fullWidth={false} disabled={!upToDate || adding} onClick={() => void add()}>{copy.addToCart}</PrimaryButton></div>}
+      {canAdd && !actionsVisible && <div className="buy-bar">{price}<PrimaryButton fullWidth={false} className={addClass} aria-busy={adding} disabled={!upToDate || adding} onClick={() => void add()}>{addLabel}</PrimaryButton></div>}
     </section>
   );
 }
