@@ -1,7 +1,7 @@
 import type { RuntimeEnvironment } from '../config/runtimeConfig';
 import type { LegalTextType } from '../constants/app';
 import type {
-  Address, AddressInput, AdminOrder, AdminReview, AdminStoreInfo, AuditEntry, AuditEventType, BankTransferDetails, Cart, Category, Coupon, CouponAssignment, CouponCondition, CustomerCoupon, CustomerReview, DashboardStats, LegalText, Order, OwnReview, PageResult, Product, ProductReviews, RegisterPayload, ReviewStatus, ShippingSettings, SizeGroup, StoreInfo, User,
+  Address, AddressInput, AdminOrder, AdminStoreInfo, AuditEntry, AuditEventType, BankTransferDetails, Cart, Category, Coupon, CouponAssignment, CouponCondition, CustomerCoupon, DashboardStats, LegalText, Order, PageResult, Product, RegisterPayload, ShippingSettings, SizeGroup, StoreInfo, User,
 } from '../models';
 
 export interface ProductQuery { keyword?: string; categoryId?: string; minPrice?: string; maxPrice?: string; inStock?: boolean; onSale?: boolean; featured?: boolean; sort?: 'RECOMMENDED' | 'NEWEST' | 'PRICE_ASC' | 'PRICE_DESC'; page?: number; size?: number }
@@ -9,7 +9,6 @@ export interface AdminProductQuery { keyword?: string; active?: boolean; feature
 export interface UserQuery { keyword?: string; role?: 'CUSTOMER' | 'ADMIN'; enabled?: boolean; page?: number; size?: number }
 export interface OrderQuery { keyword?: string; status?: string; page?: number; size?: number }
 export interface AuditQuery { type?: AuditEventType; page?: number; size?: number }
-export interface ReviewQuery { status: ReviewStatus; page?: number; size?: number }
 export interface CouponQuery { keyword?: string; page?: number; size?: number }
 /**
  * `checkoutKey`: aynı siparişin tekrarında aynı kalan anahtar (utils/checkoutDraft); backend tekrarda ilk siparişi döndürür.
@@ -86,14 +85,6 @@ export interface MiranneServices {
     /** Bütün favorilerin ürün ID'leri. */
     productIds(): Promise<string[]>;
   };
-  readonly reviews: {
-    /** Yalnızca onaylanmış yorumlar; en yeni önce gelir. */
-    list(productId: string, page: number, size: number): Promise<ProductReviews>;
-    /** Giriş yapan müşterinin bu ürüne yorumu. */
-    getOwn(productId: string): Promise<CustomerReview>;
-    create(productId: string, rating: number, comment: string): Promise<OwnReview>;
-    remove(id: string): Promise<void>;
-  };
   readonly orders: {
     list(page?: number, size?: number): Promise<PageResult<Order>>;
     create(input: OrderInput): Promise<Order>;
@@ -160,10 +151,6 @@ export interface MiranneServices {
     /** Metnin yeni sürümünü yayımlar; metin aynıysa sürüm değişmez. */
     updateLegalText(type: LegalTextType, body: string): Promise<LegalText>;
     searchAuditLog(query?: AuditQuery): Promise<PageResult<AuditEntry>>;
-    searchReviews(query: ReviewQuery): Promise<PageResult<AdminReview>>;
-    approveReview(id: string): Promise<void>;
-    /** `reason` yorumu yazan müşteriye gösterilir. */
-    rejectReview(id: string, reason: string): Promise<void>;
     searchCoupons(query?: CouponQuery): Promise<PageResult<Coupon>>;
     createCoupon(input: CouponInput): Promise<Coupon>;
     updateCoupon(id: string, input: CouponInput): Promise<Coupon>;

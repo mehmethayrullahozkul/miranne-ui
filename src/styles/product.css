@@ -60,26 +60,6 @@
 .detail-copy > .detail-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-5); margin: 0; font-size: var(--text-sm); }
 .similar-products { padding: var(--space-6) var(--page-gutter) 0; }
 
-.product-reviews { padding: var(--space-6) var(--page-gutter) 0; }
-.product-reviews h3 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--text-lg); }
-.review-average { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-2); margin: 0; }
-.review-note, .review-average > span:last-child, .review-list time { color: var(--color-muted); font-size: var(--text-sm); }
-.review-form, .own-review { display: grid; max-width: 640px; justify-items: start; gap: var(--space-3); margin-bottom: var(--space-5); padding: var(--space-5); border: 1px solid var(--color-line); border-radius: var(--radius-card); }
-.review-form .form-field { width: 100%; }
-.own-review p, .review-list p { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
-.own-review .account-form-actions { align-items: center; }
-.rating-picker { margin: 0; padding: 0; border: 0; }
-.rating-picker legend { padding: 0; font-size: var(--text-sm); font-weight: 600; }
-.rating-picker div { display: flex; }
-.rating-picker label { position: relative; display: grid; width: var(--tap-size); height: var(--tap-size); place-items: center; border-radius: var(--radius-field); color: var(--color-line-strong); font-size: 30px; line-height: 1; cursor: pointer; }
-.rating-picker label.filled { color: var(--color-primary); }
-.rating-picker label:hover { background: var(--color-mist); }
-.rating-picker label:has(:focus-visible) { outline: 2px solid var(--color-primary); }
-.rating-picker input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
-.review-list { display: grid; max-width: 760px; margin: 0; padding: 0; list-style: none; }
-.review-list li { padding: var(--space-4) 0; border-top: 1px solid var(--color-line); }
-.review-list header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); margin-bottom: var(--space-1); }
-
 /* Telefonda altta sabit satın alma çubuğu */
 .buy-bar { position: fixed; z-index: 40; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-3) 20px calc(var(--space-3) + env(safe-area-inset-bottom)); border-top: 1px solid var(--color-line); background: var(--color-surface); }
 .buy-bar .primary-button { min-width: 176px; }
@@ -102,6 +82,6 @@
   .gallery-thumbs { padding: var(--space-3) 0 0; }
   .gallery-thumbs button { width: 80px; height: 80px; }
   .detail-copy { padding: var(--space-3) 0; }
-  .similar-products, .product-reviews { padding-top: var(--space-8); }
+  .similar-products { padding-top: var(--space-8); }
   .buy-bar { display: none; }
 }

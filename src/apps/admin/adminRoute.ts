@@ -5,7 +5,6 @@ export const ADMIN_SECTIONS = [
   { id: 'dashboard', label: 'Genel bakış' },
   { id: 'orders', label: 'Siparişler' },
   { id: 'products', label: 'Ürünler' },
-  { id: 'reviews', label: 'Yorumlar' },
   { id: 'categories', label: 'Kategoriler' },
   { id: 'sizes', label: 'Ölçüler' },
   { id: 'home', label: 'Ana sayfa' },

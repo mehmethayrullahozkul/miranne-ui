@@ -12,25 +12,23 @@ export function DashboardSection() {
   const { services } = useRuntime();
   const state = useLoad(async () => {
     const orders = (status: string, size: number) => services.admin.searchOrders({ status, size });
-    const [stats, pending, approved, preparing, refunds, reviews] = await Promise.all([
+    const [stats, pending, approved, preparing, refunds] = await Promise.all([
       services.admin.getDashboard(), orders('PENDING_APPROVAL', PREVIEW_SIZE), orders('APPROVED', 1), orders('PREPARING', 1), orders('REFUND_REQUESTED', 1),
-      services.admin.searchReviews({ status: 'PENDING', size: 1 }),
     ]);
-    return { stats, pending, approved: approved.totalElements, preparing: preparing.totalElements, refunds: refunds.totalElements, reviews: reviews.totalElements };
+    return { stats, pending, approved: approved.totalElements, preparing: preparing.totalElements, refunds: refunds.totalElements };
   }, [services]);
 
   return (
     <>
       <AdminHeader title="Genel bakış" />
       <Loaded {...state}>
-        {({ stats, pending, approved, preparing, refunds, reviews }) => {
+        {({ stats, pending, approved, preparing, refunds }) => {
           const ordersIn = (durum: string) => adminHref('orders', undefined, { durum });
           const work = [
             { count: pending.totalElements, label: 'ödeme onayı bekliyor', href: ordersIn('PENDING_APPROVAL') },
             { count: approved, label: 'hazırlanmayı bekliyor', href: ordersIn('APPROVED') },
             { count: preparing, label: 'kargolanmayı bekliyor', href: ordersIn('PREPARING') },
             { count: refunds, label: 'iade talebi', href: ordersIn('REFUND_REQUESTED') },
-            { count: reviews, label: 'yorum onay bekliyor', href: adminHref('reviews') },
           ];
           return (
             <>
