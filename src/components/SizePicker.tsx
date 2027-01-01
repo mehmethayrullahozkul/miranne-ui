@@ -1,4 +1,5 @@
 import type { ProductSize } from '../models';
+import { Icon } from './Icon';
 
 interface SizePickerProps {
   sizes: ProductSize[];
@@ -17,7 +18,7 @@ export function SizePicker({ sizes, selectedId, label, soldOutLabel, error, onCh
         {sizes.map(({ sizeOptionId, name, description, stockQuantity }) => (
           <label key={sizeOptionId}>
             <input type="radio" name="size" value={sizeOptionId} checked={sizeOptionId === selectedId} disabled={stockQuantity === 0} onChange={() => onChange(sizeOptionId)} />
-            <b>{name}</b>
+            <b>{name}{sizeOptionId === selectedId && <Icon name="check" size={18} />}</b>
             {description && <small>{description}</small>}
             {stockQuantity === 0 && <small>{soldOutLabel}</small>}
           </label>

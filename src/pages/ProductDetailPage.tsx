@@ -10,7 +10,7 @@ import { ProductGallery } from '../components/ProductGallery';
 import { ProductGrid } from '../components/ProductGrid';
 import { QuantityControl } from '../components/QuantityControl';
 import { SizePicker } from '../components/SizePicker';
-import { APP_CONFIG, LEGAL_PREFIX, LEGAL_SLUGS, LEGAL_TITLES, ROUTES } from '../constants/app';
+import { APP_CONFIG, LEGAL_PREFIX, LEGAL_SLUGS, LEGAL_TITLES, ROUTES, SHIPPING_DAYS } from '../constants/app';
 import { useRuntime } from '../context/RuntimeContext';
 import { useToast } from '../context/ToastContext';
 import { useApp } from '../hooks/useApp';
@@ -134,18 +134,18 @@ function ProductPurchase({ product, upToDate }: { product: Product; upToDate: bo
   const buttonLabel = canAdd ? copy.addToCart : sellable ? copy.allInCart : !product.active || product.stockStatus === 'PRE_ORDER' ? copy.notOnSale : copy.outOfStock;
   const added = addedAt > 0;
   const addClass = `add-button ${added ? 'added' : ''}`;
-  const addLabel = <span className="add-label" key={addedAt}>{added ? <><Icon name="check" size={20} />{copy.addedLabel}</> : buttonLabel}</span>;
-  const preparation = product.preparationDays > 0 ? [`${copy.preparationBefore} ${product.preparationDays} ${copy.preparationAfter}`] : [];
+  const addLabel = <span className="add-label" key={addedAt}>{added ? <><Icon name="check" size={20} />{copy.addedLabel}</> : <>{canAdd && <Icon name="bag" size={20} />}{buttonLabel}</>}</span>;
+  const preparation = product.preparationDays > 0 ? [`${copy.deliveryBefore} ${product.preparationDays + SHIPPING_DAYS} ${copy.deliveryAfter}`, `${copy.preparationBefore} ${product.preparationDays} ${copy.preparationAfter}`] : [];
   const price = <div className="detail-price"><strong>{formatCurrency(product.price)}</strong>{product.originalPrice && <del>{formatCurrency(product.originalPrice)}</del>}</div>;
 
   return (
     <section className="detail-copy">
       <DocumentTitle title={product.name} />
       <ProductBadges product={product} className="detail-badges" />
-      <div className="detail-heading"><h1>{product.name}</h1><FavoriteButton product={product} className="outlined" /></div>
+      <div className="detail-heading"><div><h1>{product.name}</h1>{product.sku && <p>{product.sku}</p>}</div><FavoriteButton product={product} className="outlined" /></div>
       {price}
       <div ref={sizePicker}>
-        {product.sizes.length > 0 && <SizePicker sizes={product.sizes} selectedId={size?.sizeOptionId ?? ''} label={copy.size} soldOutLabel={copy.sizeSoldOut} error={sizeError} onChange={(id) => { setSizeId(id); setSizeError(''); setQuantity(1); }} />}
+        {product.sizes.length > 0 && <SizePicker sizes={product.sizes} selectedId={size?.sizeOptionId ?? ''} label={size ? `${copy.size}: ${size.name}` : copy.selectSize} soldOutLabel={copy.sizeSoldOut} error={sizeError} onChange={(id) => { setSizeId(id); setSizeError(''); setQuantity(1); }} />}
       </div>
       <div className="detail-actions" ref={actions}>
         {canAdd && <QuantityControl value={selected} max={available} label={cart.quantityLabel} decreaseLabel={cart.decrease} increaseLabel={cart.increase} onChange={setQuantity} />}
@@ -159,7 +159,7 @@ function ProductPurchase({ product, upToDate }: { product: Product; upToDate: bo
       {product.description && <><h2>{copy.description}</h2><p>{product.description}</p></>}
       {product.material && <><h2>{copy.material}</h2><p>{product.material}</p></>}
       {product.careInstructions && <><h2>{copy.care}</h2><p className="detail-care">{product.careInstructions}</p></>}
-      <p className="detail-meta">{product.sku && <span>{copy.sku}: {product.sku}</span>}<Link className="text-link" to={`${LEGAL_PREFIX}${LEGAL_SLUGS.RETURNS}`}>{LEGAL_TITLES.RETURNS}</Link></p>
+      <p className="detail-meta"><Link className="text-link" to={`${LEGAL_PREFIX}${LEGAL_SLUGS.RETURNS}`}>{LEGAL_TITLES.RETURNS}</Link></p>
       {canAdd && !actionsVisible && <div className="buy-bar">{price}<PrimaryButton fullWidth={false} className={addClass} aria-busy={adding} disabled={!upToDate || adding} onClick={() => void add()}>{addLabel}</PrimaryButton></div>}
     </section>
   );

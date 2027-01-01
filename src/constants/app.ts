@@ -28,6 +28,8 @@ export const EMAIL_VERIFIED = `${ROUTES.VERIFY_EMAIL}?verified=1`;
 /** Buralardan giriş yapan ziyaretçi aynı sayfaya değil, hesabına döner. */
 export const AUTH_ROUTES: string[] = [ROUTES.LOGIN, ROUTES.REGISTER, ROUTES.FORGOT_PASSWORD, ROUTES.RESET_PASSWORD, ROUTES.RESET_SUCCESS, ROUTES.VERIFY_EMAIL];
 
+/** Hazırlanan ürünün müşteriye ulaşması için hazırlık süresine eklenen iş günü. */
+export const SHIPPING_DAYS = 1;
 export const APP_CONFIG = {
   toastDurationMs: 5000,
   /** Sepete ekleme düğmesinde "Sepete Eklendi" yazısının kalma süresi. */
