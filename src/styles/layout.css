@@ -13,9 +13,10 @@
 .session-notice .text-link { min-height: var(--tap-size); flex: none; }
 .session-notice .icon-button { flex: none; margin-left: auto; }
 
-/* Mağaza düğmeleri: gölgesiz, ince çerçeveli; yalnızca ana düğme renklidir. Yönetim paneli components.css'teki görünümü kullanır. */
-.primary-button { border-width: 1px; border-radius: var(--radius-field); font-weight: 600; }
-.secondary-button { border-color: var(--color-line-strong); color: var(--color-text); }
+/* Mağaza düğmeleri: gölgesiz, ince çerçeveli; yalnızca ana düğme dolu ve koyudur, tema rengi vurgularda kalır. Yönetim paneli components.css'teki görünümü kullanır. */
+.primary-button { border: 1px solid var(--color-action); border-radius: var(--radius-field); background: var(--color-action); font-weight: 600; }
+.primary-button:not(.secondary-button, :disabled):hover { border-color: var(--color-action-hover); background: var(--color-action-hover); }
+.secondary-button { border-color: var(--color-line-strong); background: var(--color-surface); color: var(--color-text); }
 .secondary-button:not(:disabled):hover { border-color: var(--color-text); background: var(--color-mist); color: var(--color-text); }
 
 /* Üst menü */
