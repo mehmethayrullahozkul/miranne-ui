@@ -1,15 +1,15 @@
 /**
  * Mağazanın ana rengi: düğmeler, bağlantılar ve logo. Admin paneli her zaman mavidir.
- * Seçenekler: 'blue' (mavi), 'pink-purple' (mor). Giriş sayfası, e-postalar, sekme simgesi ve bağlantı önizleme görseli buna bağlı değildir, hep mavidir.
+ * Seçenekler: 'blue' (mavi), 'pink-purple' (mor). Giriş sayfası, e-postalar, sekme simgesi ve bağlantı önizleme görseli buna bağlı değildir, hep mordur.
  */
-export const STORE_THEME: StoreTheme = 'blue';
+export const STORE_THEME: StoreTheme = 'pink-purple';
 export type StoreTheme = 'blue' | 'pink-purple';
 
 /**
  * Mağazanın üçüncü rengi: indirim etiketi, favori kalbi, sepet sayısı, ücretsiz kargo kutusu ve menünün alt çizgisi.
  * Seçenekler: 'pink' (pembe), 'mustard' (hardal), 'coral' (mercan), 'none' (üçüncü renk yok). Renk değerleri styles/tokens.css içindedir.
  */
-export const STORE_ACCENT: StoreAccent = 'pink';
+export const STORE_ACCENT: StoreAccent = 'none';
 export type StoreAccent = 'pink' | 'mustard' | 'coral' | 'none';
 
 export const ROUTES = {
