@@ -10,8 +10,8 @@ const WIDE = '(min-width: 1304px)';
 const TABLET = '(min-width: 768px)';
 
 export const PHOTO_FRAMES = {
-  /** styles/catalog.css `.product-grid`: 2, 3 ya da 4 sütun. */
-  card: { ratio: 0.82, widths: [['292px', WIDE], ['25vw - 34px', '(min-width: 1000px)'], ['33.3vw - 37px', TABLET], ['50vw - 28px']] },
+  /** styles/catalog.css `.product-grid`: telefonda 2, sonra alana göre 3-5 sütun. */
+  card: { ratio: 0.82, widths: [['250px', '(min-width: 1200px)'], ['25vw - 31px', '(min-width: 944px)'], ['33.3vw - 35px', TABLET], ['50vw - 28px']] },
   /** styles/product.css `.product-detail` içindeki sol sütun; telefonda ekranın tamamı. */
   gallery: { ratio: 1, widths: [['646px', WIDE], ['52vw - 35px', TABLET], ['100vw']] },
   galleryThumb: { ratio: 1, widths: [['70px', TABLET], ['54px']] },

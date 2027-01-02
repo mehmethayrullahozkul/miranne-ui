@@ -93,6 +93,3 @@
   .app-shell:has(.cart-panel) .shown-in-cart-panel { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); }
   .app-shell:has(.cart-panel) .shown-in-cart-panel > :not(span) { display: none; }
 }
-@media (min-width: 1200px) and (max-width: 1399px) {
-  .app-shell:has(.cart-panel) .product-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}

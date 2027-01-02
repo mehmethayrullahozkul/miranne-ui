@@ -12,7 +12,9 @@ import { useApp } from '../hooks/useApp';
 import { useProducts } from '../hooks/useProducts';
 import { filtersRoute } from '../utils/catalog';
 
-const NEW_LIMIT = 4;
+const NEW_LIMIT = 5;
+/** Daha az yeni ürün varsa bölüm görünmez. */
+const NEW_MINIMUM = 4;
 
 export function HomePage() {
   const { data } = useApp();
@@ -38,7 +40,7 @@ export function HomePage() {
         <div className="section-heading"><h2>{home.collectionTitle}</h2><Link className="text-link" to={ROUTES.PRODUCTS}>{home.collectionAction}</Link></div>
         {featuredProducts()}
       </section>
-      {newProducts.length === NEW_LIMIT && (
+      {newProducts.length >= NEW_MINIMUM && (
         <section className="content-section new-products">
           <div className="section-heading"><h2>{home.newTitle}</h2><Link className="text-link" to={filtersRoute({ sort: 'newest' })}>{home.collectionAction}</Link></div>
           <ProductGrid products={newProducts} />

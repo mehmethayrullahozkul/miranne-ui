@@ -19,7 +19,9 @@
 
 /* Yeni ürünler sonradan araya girince ekran, altındaki bölümde (`/#about`) sabit kalsın; tarayıcı bu bölümleri dayanak almaz. */
 .content-section { padding: var(--space-7) var(--page-gutter); overflow-anchor: none; }
-.new-products { padding-top: 0; }
+.new-products { container-type: inline-size; padding-top: 0; }
+/* Beşinci yeni ürün yalnızca satırda beş ürün varken görünür; tek başına alt satıra düşmez. */
+@container (max-width: 1079px) { .new-products .product-card:nth-child(5) { display: none; } }
 .story-panel { display: grid; scroll-margin-top: var(--header-height); background: var(--color-mist); }
 .story-image { padding: var(--space-7) var(--page-gutter) 0; }
 .story-image img { width: 100%; max-width: 380px; border-radius: var(--radius-card); }

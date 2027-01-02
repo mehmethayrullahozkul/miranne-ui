@@ -49,14 +49,12 @@ del { color: var(--color-muted); font-size: var(--text-sm); }
 .search-field input { min-width: 0; height: 100%; flex: 1; border: 0; outline: 0; background: transparent; color: var(--color-text); }
 
 @media (min-width: 768px) {
-  .product-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-7) var(--space-5); }
+  /* Sütun sayısı boş alana göre değişir: sepet paneli açılınca azalır, geniş ekranda 5 olur. */
+  .product-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-6) 20px; }
   .search-page { padding-top: var(--space-7); }
   .catalog-toolbar { grid-template-columns: auto 1fr; }
   .sort-field { justify-self: end; }
   .filter-panel { grid-template-columns: 160px 160px auto auto 1fr; align-items: end; gap: var(--space-5); }
   .filter-panel .checkbox-field { grid-column: auto; min-height: 48px; }
   .filter-panel .text-link { min-height: var(--tap-size); justify-self: end; }
-}
-@media (min-width: 1000px) {
-  .product-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }

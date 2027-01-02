@@ -74,7 +74,7 @@ export const IMAGE_COPIES_REJECTED = 1062;
 export const STOCK_CHANGED = 1086;
 
 /** Ana sayfada gösterilen öne çıkan ürün sayısı. */
-export const FEATURED_LIMIT = 8;
+export const FEATURED_LIMIT = 10;
 export const PRODUCTS_PER_PAGE = 24;
 /** Backend'deki arama sınırıyla aynıdır. */
 export const MAX_KEYWORD_LENGTH = 100;

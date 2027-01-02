@@ -2,7 +2,7 @@ import type { Product } from '../models';
 import { ProductCard } from './ProductCard';
 
 /** Geniş ekranda bir satırdaki ürün sayısı. */
-const FIRST_ROW = 4;
+const FIRST_ROW = 5;
 
 /** `aboveFold`: sayfanın üst kısmındaki listenin ilk satırı, kaydırma beklenmeden yüklenir. */
 export function ProductGrid({ products, aboveFold = false }: { products: Product[]; aboveFold?: boolean }) {

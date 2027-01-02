@@ -1,4 +1,4 @@
-export function ProductGridSkeleton({ count = 4 }: { count?: number }) {
+export function ProductGridSkeleton({ count = 5 }: { count?: number }) {
   return (
     <div className="product-grid" role="status" aria-label="Ürünler yükleniyor">
       {Array.from({ length: count }, (_, index) => (
