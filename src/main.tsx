@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { PRODUCT_DETAIL_PREFIX, STORE_THEME } from './constants/app';
+import { PRODUCT_DETAIL_PREFIX, STORE_ACCENT, STORE_THEME } from './constants/app';
 import { AppProvider, readRoute } from './context/AppContext';
 import { RuntimeProvider } from './context/RuntimeContext';
 import { loadRuntimeEnvironment } from './config/runtimeConfig';
@@ -21,7 +21,10 @@ async function bootstrap() {
     void document.fonts.load('800 1em "Baloo 2"', 'Mİ');
     const App = environment.shell === 'admin' ? (await import('./apps/admin/AdminApp')).default : (await import('./App')).default;
     document.documentElement.dataset.shell = environment.shell;
-    if (environment.shell === 'storefront') document.documentElement.dataset.theme = STORE_THEME;
+    if (environment.shell === 'storefront') {
+      document.documentElement.dataset.theme = STORE_THEME;
+      document.documentElement.dataset.accent = STORE_ACCENT;
+    }
     root.render(
       <StrictMode>
         <RuntimeProvider value={{ environment, services }}>

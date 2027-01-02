@@ -77,7 +77,19 @@
   --radius-field: 8px;
   --radius-media: 8px;
   --radius-card: 12px;
+  /* Üçüncü renk seçilmemişse ('none') vurgular ana renktedir, indirim etiketi kırmızıdır. */
+  --color-accent: var(--color-primary);
+  --color-on-accent: #fff;
+  --color-accent-soft: var(--color-primary-soft);
+  --color-accent-strong: var(--color-primary-hover);
+  --color-sale: var(--color-danger);
 }
+
+/* Üçüncü renk: constants/app.ts içindeki STORE_ACCENT. Açık tonların üstünde yazı koyudur; beyaz yazı okunmaz. */
+:root:is([data-accent="pink"], [data-accent="mustard"], [data-accent="coral"]) { --color-on-accent: var(--color-text); --color-sale: var(--color-accent); }
+:root[data-accent="pink"] { --color-accent: #f272b6; --color-accent-soft: #fde7f2; --color-accent-strong: #a3195b; }
+:root[data-accent="mustard"] { --color-accent: #f2a31b; --color-accent-soft: #fdf0d3; --color-accent-strong: #7d5200; }
+:root[data-accent="coral"] { --color-accent: #ff7f5c; --color-accent-soft: #ffe9e2; --color-accent-strong: #a8371a; }
 
 @media (min-width: 768px) {
   :root { --page-gutter: max(32px, calc((100vw - var(--page-width)) / 2)); --header-height: 76px; }
