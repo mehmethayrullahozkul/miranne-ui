@@ -70,10 +70,15 @@
   --color-primary-soft: #efe7fd;
 }
 
-/* Yalnızca mağaza: yönetim panelinde data-theme yoktur. Ana düğmeler, temanın koyu metin rengindedir. */
+/* Yalnızca mağaza: yönetim panelinde data-theme yoktur. Ana düğmeler, temanın koyu metin rengindedir; başlıklar ve köşeler panelden daha küçüktür. */
 :root[data-theme] {
   --color-action: var(--color-text);
   --color-action-hover: color-mix(in srgb, var(--color-text) 84%, white);
+  --text-2xl: clamp(24px, 2.3vw, 32px);
+  --text-3xl: clamp(26px, 2.7vw, 36px);
+  --radius-field: 8px;
+  --radius-media: 8px;
+  --radius-card: 12px;
 }
 
 @media (min-width: 768px) {
