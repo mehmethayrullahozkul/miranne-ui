@@ -3,7 +3,7 @@
  * yüklenmediyse sayfanın kendisine geçer. Sayfa odağı kendisi bir yere verdiyse (arama kutusu gibi) dokunulmaz.
  */
 export function focusPage(): void {
-  const page = document.querySelector<HTMLElement>('.app-scroll > main');
+  const page = document.querySelector<HTMLElement>('.app-body > main');
   if (!page || page.contains(document.activeElement)) return;
   const target = page.querySelector<HTMLElement>('h1') ?? page;
   target.tabIndex = -1;

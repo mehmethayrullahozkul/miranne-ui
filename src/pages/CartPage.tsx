@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { CartItem } from '../components/CartItem';
 import { CouponField } from '../components/CouponField';
 import { EmptyState } from '../components/EmptyState';
+import { FreeShippingNote } from '../components/FreeShippingNote';
 import { OrderTotals } from '../components/OrderTotals';
 import { PageTitle } from '../components/PageTitle';
 import { PrimaryLink } from '../components/PrimaryButton';
@@ -11,7 +12,7 @@ import { useCoupon } from '../hooks/useCoupon';
 import { cartItemKey } from '../utils/cart';
 import { formatCurrency } from '../utils/formatters';
 import { focusPage } from '../utils/pageFocus';
-import { freeShippingGap, shippingCost, shippingText } from '../utils/shipping';
+import { shippingCost, shippingText } from '../utils/shipping';
 
 export function CartPage() {
   const { data, cartItems, cartCount, cartTotal } = useApp();
@@ -27,14 +28,11 @@ export function CartPage() {
   if (!cartItems.length) return <main className="page-with-padding"><PageTitle title={copy.title} /><EmptyState title={copy.empty} text={copy.emptyHint} actionLabel={copy.startShopping} actionRoute={ROUTES.PRODUCTS} /></main>;
   const discount = coupon.applied?.discount ?? 0;
   const shipping = shippingCost(data.shipping, cartTotal);
-  const freeShippingIn = freeShippingGap(data.shipping, cartTotal);
   const total = cartTotal - discount + shipping;
   return (
     <main className="cart-page">
       <PageTitle title={copy.title} subtitle={`${cartCount} ${data.content.products.resultSuffix}`} />
-      {freeShippingIn !== null && (freeShippingIn > 0
-        ? <p className="free-shipping">{copy.freeShippingIn} {formatCurrency(freeShippingIn)} {copy.freeShippingLeft}</p>
-        : <p className="free-shipping reached">{copy.freeShippingReached}</p>)}
+      <FreeShippingNote />
       <div className="cart-layout">
         <section className="cart-list">{cartItems.map((item) => <CartItem key={cartItemKey(item)} item={item} />)}</section>
         <aside className="cart-summary">

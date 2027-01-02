@@ -1,6 +1,7 @@
 import { AppFooter } from './components/AppFooter';
 import { AppHeader } from './components/AppHeader';
 import { ErrorView, LoadingView } from './components/AsyncState';
+import { CartPanel } from './components/CartPanel';
 import { SessionNotice } from './components/SessionNotice';
 import { SideMenu } from './components/SideMenu';
 import { LEGAL_PREFIX, PRODUCT_DETAIL_PREFIX, ROUTES } from './constants/app';
@@ -83,7 +84,10 @@ export default function App() {
             <SessionNotice />
             {/* Sayfadan hemen önce durur: odak başlıktayken Shift+Tab bildirimin düğmesine gider. */}
             <ToastRegion />
-            {loading ? <LoadingView /> : error ? <ErrorView /> : <RouteView />}
+            <div className="app-body">
+              {loading ? <LoadingView /> : error ? <ErrorView /> : <RouteView />}
+              {!loading && !error && <CartPanel />}
+            </div>
             {!loading && !error && <AppFooter />}
           </div>
           <SideMenu />
