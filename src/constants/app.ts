@@ -1,5 +1,6 @@
 /** Mağazanın renk teması; admin paneli her zaman mavidir. Mavi tema için 'blue' yazın. */
-export const STORE_THEME: StoreTheme = 'pink-purple';
+// export const STORE_THEME: StoreTheme = 'pink-purple';
+export const STORE_THEME: StoreTheme = 'blue';
 export type StoreTheme = 'blue' | 'pink-purple';
 
 export const ROUTES = {
