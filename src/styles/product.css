@@ -32,8 +32,9 @@
 .size-options input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
 .size-options b { display: flex; align-items: center; justify-content: space-between; }
 .size-options small { color: var(--color-muted); font-size: var(--text-sm); }
-.size-options label:hover { border-color: var(--color-action); }
-.size-options label:has(:checked) { border-color: var(--color-action); box-shadow: inset 0 0 0 1px var(--color-action); }
+.size-options label:hover { border-color: var(--color-primary); }
+.size-options label:has(:checked) { border-color: var(--color-primary); box-shadow: inset 0 0 0 1px var(--color-primary); }
+.size-options label:has(:checked) svg { color: var(--color-primary); }
 .size-options label:has(:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 .size-options label:has(:disabled) { border-color: var(--color-line); background: var(--color-mist); color: var(--color-muted); cursor: not-allowed; }
 .size-options label:has(:disabled) b { text-decoration: line-through; }
@@ -41,7 +42,7 @@
 .detail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: var(--space-5) 0 var(--space-3); }
 .detail-actions .primary-button { flex: 1 1 160px; }
 /* Eklenirken soluk düğme görünmez; eklenince yeşile döner, onay işareti belirir. */
-.add-button[aria-busy="true"] { border-color: var(--color-action); background: var(--color-action); color: #fff; }
+.add-button[aria-busy="true"] { border-color: var(--color-primary); background: var(--color-primary); color: #fff; }
 .add-button:is(.added, .added:hover) { border-color: var(--color-success); background: var(--color-success); color: #fff; animation: added-pop .35s ease-out; }
 .add-label { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); }
 .add-button { padding: 0 var(--space-3); }
@@ -54,7 +55,7 @@
 .detail-copy .detail-in-cart { margin: 0; color: var(--color-text); font-size: var(--text-sm); }
 .detail-facts { display: grid; gap: var(--space-2); margin: var(--space-5) 0; padding: var(--space-4) 0; border-top: 1px solid var(--color-line); border-bottom: 1px solid var(--color-line); list-style: none; }
 .detail-facts li { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--text-sm); }
-.detail-facts svg { flex: none; margin-top: 2px; color: var(--color-muted); }
+.detail-facts svg { flex: none; margin-top: 2px; color: var(--color-success); }
 .detail-copy h2 { margin-bottom: var(--space-1); font-size: var(--text-md); letter-spacing: 0; }
 .detail-copy > p { max-width: 60ch; color: var(--color-muted); overflow-wrap: anywhere; }
 .detail-care { white-space: pre-line; }
