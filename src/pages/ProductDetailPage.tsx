@@ -117,7 +117,7 @@ function ProductPurchase({ product, upToDate }: { product: Product; upToDate: bo
       await addToCart(product, size, selected);
       setQuantity(1);
       setAddedAt(Date.now());
-      showToast(selected > 1 ? `${selected} ${copy.addedManyToCart}` : copy.addedToCart, { actionLabel: copy.goToCart, actionRoute: ROUTES.CART });
+      showToast(selected > 1 ? `${selected} ${copy.addedManyToCart}` : copy.addedToCart, { actionLabel: copy.goToCart, actionRoute: ROUTES.CART, shownInCartPanel: true });
     } catch (caught) { showToast(caught instanceof Error ? caught.message : copy.addError, { tone: 'error' }); }
     finally { setAdding(false); }
   };

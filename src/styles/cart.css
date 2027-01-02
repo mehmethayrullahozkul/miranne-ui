@@ -89,6 +89,8 @@
   .cart-panel .order-totals { margin: var(--space-3) 0 var(--space-2); }
   .cart-panel .order-totals div { padding: 2px 0; }
   .app-shell:has(.cart-panel) .toast-region { right: calc(var(--cart-panel) + 20px); }
+  .app-shell:has(.cart-panel) .shown-in-cart-panel { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); }
+  .app-shell:has(.cart-panel) .shown-in-cart-panel > :not(span) { display: none; }
 }
 @media (min-width: 1200px) and (max-width: 1399px) {
   .app-shell:has(.cart-panel) .product-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }

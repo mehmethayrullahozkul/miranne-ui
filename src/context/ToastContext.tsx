@@ -4,8 +4,8 @@ import { Link } from '../components/Link';
 import { APP_CONFIG } from '../constants/app';
 import { focusPage } from '../utils/pageFocus';
 
-interface Toast { id: number; message: string; tone: 'info' | 'error'; actionLabel?: string; onAction?: () => void; /** Düğme yerine sayfa açan bağlantı. */ actionRoute?: string }
-type ShowToast = (message: string, options?: Partial<Pick<Toast, 'tone' | 'actionLabel' | 'onAction' | 'actionRoute'>>) => void;
+interface Toast { id: number; message: string; tone: 'info' | 'error'; actionLabel?: string; onAction?: () => void; /** Düğme yerine sayfa açan bağlantı. */ actionRoute?: string; /** Açık sepet paneli aynı bilgiyi gösteriyorsa ekranda çıkmaz, yalnızca ekran okuyucu okur. */ shownInCartPanel?: boolean }
+type ShowToast = (message: string, options?: Partial<Pick<Toast, 'tone' | 'actionLabel' | 'onAction' | 'actionRoute' | 'shownInCartPanel'>>) => void;
 
 const ToastContext = createContext<ShowToast | undefined>(undefined);
 const ToastRegionContext = createContext<ReactNode>(null);
@@ -42,7 +42,7 @@ function ToastCard({ toast, onClose }: { toast: Toast; onClose: () => void }) {
   // Basılan düğme bildirimle birlikte gider; odak sayfa başlığına geçer.
   const dismiss = () => { onClose(); focusPage(); };
   return (
-    <div className={`toast ${toast.tone}`}>
+    <div className={`toast ${toast.tone} ${toast.shownInCartPanel ? 'shown-in-cart-panel' : ''}`}>
       <span>{toast.message}</span>
       {toast.actionRoute && <Link className="text-link" to={toast.actionRoute} onClick={onClose}>{toast.actionLabel}</Link>}
       {toast.actionLabel && !toast.actionRoute && <button className="text-link" onClick={() => { toast.onAction?.(); dismiss(); }}>{toast.actionLabel}</button>}
