@@ -2,7 +2,7 @@
 .category-description { max-width: 68ch; margin: calc(var(--space-3) * -1) 0 var(--space-5); overflow-wrap: anywhere; }
 .category-tabs { display: flex; gap: var(--space-2); margin: 0 calc(var(--page-gutter) * -1) var(--space-5); padding: 4px var(--page-gutter); overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
 .category-tabs::-webkit-scrollbar { display: none; }
-.category-tab { display: flex; min-height: var(--tap-size); flex: none; align-items: center; padding: 0 18px; border: 1px solid var(--color-line-strong); border-radius: var(--radius-pill); background: var(--color-surface); color: inherit; font-size: var(--text-sm); font-weight: 600; text-decoration: none; }
+.category-tab { display: flex; min-height: var(--tap-size); flex: none; align-items: center; padding: 0 18px; border: 1px solid var(--color-line-strong); border-radius: var(--radius-field); background: var(--color-surface); color: inherit; font-size: var(--text-sm); font-weight: 600; text-decoration: none; }
 .category-tab:hover { border-color: var(--color-primary); color: var(--color-primary); }
 .category-tab.active { border-color: var(--color-primary); background: var(--color-primary); color: #fff; }
 

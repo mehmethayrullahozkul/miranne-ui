@@ -10,7 +10,8 @@
 .cart-item-copy > span { color: var(--color-muted); font-size: var(--text-sm); }
 .cart-item-copy .text-link { min-height: var(--tap-size); align-self: flex-start; }
 .cart-item-footer { display: flex; align-items: center; align-self: end; justify-content: space-between; gap: var(--space-3); }
-.quantity-control { display: inline-flex; align-items: center; border: 1px solid var(--color-line-strong); border-radius: var(--radius-pill); }
+.quantity-control { display: inline-flex; align-items: center; border: 1px solid var(--color-line-strong); border-radius: var(--radius-field); }
+.quantity-control .icon-button { border-radius: 9px; }
 .quantity-control b { min-width: 24px; text-align: center; }
 .cart-item-price { display: flex; align-items: flex-end; flex-direction: column; line-height: 1.3; }
 .cart-item-copy a { padding: 6px 0; color: var(--color-text); font-weight: 700; text-decoration: none; }
